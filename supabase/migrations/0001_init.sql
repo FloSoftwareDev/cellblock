@@ -1,4 +1,4 @@
--- Cellblock database. Run this whole file once in the Supabase SQL editor.
+-- Cellblock database, migration 1: players, crimes, fights and casino.
 -- All game actions are functions running on the server, so players cannot change
 -- their own cash or stats from the browser.
 

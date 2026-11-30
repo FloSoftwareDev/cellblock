@@ -162,4 +162,4 @@ set request.jwt.claim.sub = '';
 set role anon;
 select pg_temp.expect_error($$select refresh_me()$$, 'permission denied');
 reset role;
-\echo ALL TESTS PASSED
+\echo GAME TESTS PASSED

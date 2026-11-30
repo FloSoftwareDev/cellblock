@@ -6,6 +6,10 @@ DB=cellblock_test
 dropdb --if-exists "$DB"
 createdb "$DB"
 psql -q -v ON_ERROR_STOP=1 -d "$DB" -f mock_supabase.sql
-psql -q -v ON_ERROR_STOP=1 -d "$DB" -f ../schema.sql
-psql -v ON_ERROR_STOP=1 -d "$DB" -f game_test.sql
+for migration in ../migrations/*.sql; do
+  psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$migration"
+done
+for test in *_test.sql; do
+  psql -v ON_ERROR_STOP=1 -d "$DB" -f "$test"
+done
 dropdb "$DB"
