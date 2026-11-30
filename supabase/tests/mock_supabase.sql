@@ -13,3 +13,6 @@ grant usage on schema public, auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to anon, authenticated;
 alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+
+-- Supabase streams changes to this publication; the chat migration adds its table.
+create publication supabase_realtime;
