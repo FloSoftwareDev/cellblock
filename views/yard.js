@@ -1,0 +1,29 @@
+import { supabase, select } from "../api.js";
+import { game, lockdown } from "../state.js";
+import { esc, sectionHeader, lockdownPanel } from "../ui.js";
+
+const STEPS = [
+  { section: "crimes", title: "Commit a crime", text: "Earn your first cash and xp. Pickpocketing is the safest start." },
+  { section: "gym", title: "Train a stat", text: "Strength, defense and speed decide who wins a fight." },
+  { section: "fight", title: "Pick a fight", text: "Beat another inmate and take 10% of their cash." },
+];
+
+export async function render(view, { go }) {
+  const events = await select(supabase.from("events").select("text, created_at")
+    .order("created_at", { ascending: false }).limit(30));
+  const lock = lockdown(game.me);
+  view.innerHTML = `
+    ${sectionHeader("Yard", "What's happened to you lately. Energy and health refill every 5 minutes.")}
+    ${lock ? lockdownPanel(lock) : ""}
+    ${events.length ? "" : `
+      <div class="welcome">
+        <h4>Welcome to the block, ${esc(game.me.name)}</h4>
+        <p>You start with $500 and nothing else. Here's how to get going:</p>
+        <ol class="steps">${STEPS.map((s) => `
+          <li><button class="step" data-go="${s.section}"><strong>${s.title}</strong><span>${s.text}</span></button></li>`).join("")}
+        </ol>
+      </div>`}
+    ${events.length ? `<ol class="feed">${events.map((e) => `
+      <li><time datetime="${e.created_at}">${new Date(e.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>${esc(e.text)}</li>`).join("")}</ol>` : ""}`;
+  for (const btn of view.querySelectorAll("[data-go]")) btn.onclick = () => go(btn.dataset.go);
+}
