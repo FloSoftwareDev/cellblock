@@ -21,7 +21,7 @@ A browser game for the clan: do time, commit crimes, train, fight other inmates 
    `https://YOUR-PROJECT.supabase.co/auth/v1/callback`
 3. **Discord login in Supabase:** under **Authentication → Sign In / Providers → Discord**, turn it on and paste the Client ID and Secret.
 4. **Site address:** under **Authentication → URL Configuration**, set **Site URL** to your GitHub Pages address, e.g. `https://flosoftwaredev.github.io/miniwar-base-planner/`, and add the same address under **Redirect URLs**.
-5. **Connect the page:** under **Project Settings → API**, copy the Project URL and the anon public key into `config.js`. The anon key is safe to publish; it can only do what the database rules allow.
+5. **Connect the page:** under **Project Settings → API Keys**, copy the Project URL and the publishable key into `config.js`. The publishable key is safe to publish; it can only do what the database rules allow.
 6. **GitHub Pages:** in the repo's **Settings → Pages**, deploy from branch `main`, folder `/ (root)`.
 
 ## Changing the game
