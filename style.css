@@ -55,6 +55,12 @@ button:disabled { cursor: not-allowed; }
 .primary:active:not(:disabled) { border-bottom-width: 1px; transform: translateY(3px); }
 .primary:disabled { background: var(--panel-deep); color: var(--concrete-dim); border-bottom-color: var(--wall-deep); }
 .primary[aria-busy="true"] { background: var(--orange-deep); color: var(--ink); }
+.secondary {
+  background: transparent; color: var(--concrete); border: 2px solid var(--concrete-dim);
+  padding: 8px 18px; font-weight: 700; white-space: nowrap;
+}
+.secondary:hover:not(:disabled) { border-color: var(--concrete); }
+.secondary:disabled { opacity: .4; }
 .link { background: none; border: 0; color: #6d756f; text-decoration: underline; padding: 0; font-size: 14px; }
 
 h1, h2, h3, h4 { font-family: var(--stencil); font-weight: 900; line-height: 1; margin: 0; }
@@ -110,19 +116,23 @@ h4 { font-size: 28px; margin-bottom: 8px; }
 .stats dt { font-size: 13px; }
 .stats dd { margin: 0; font-family: var(--stencil); font-size: 30px; }
 .timer { font-variant-numeric: tabular-nums; }
+.stats .bonus { font-family: var(--body); font-size: 13px; font-weight: 700; color: var(--orange-deep); margin-left: 3px; vertical-align: super; }
+.gear { margin: 0 0 12px; font-size: 14px; color: #555e58; }
 
 /* ---------- cell block signs (navigation) ---------- */
 
-.signs { display: flex; gap: 8px; margin-bottom: 20px; }
+.signs { display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
+.label-short { display: none; }
 .signs button {
   display: flex; align-items: center; gap: 8px;
-  font-family: var(--stencil); font-weight: 700; font-size: 22px;
-  padding: 6px 16px;
+  flex: none;
+  font-family: var(--stencil); font-weight: 700; font-size: 20px;
+  padding: 6px 12px;
   background: var(--panel-deep);
   border: 2px solid var(--panel);
   color: var(--concrete-dim);
 }
-.signs svg { width: 18px; height: 18px; fill: currentColor; }
+.signs svg { display: none; width: 22px; height: 22px; fill: currentColor; }
 .signs button:hover { color: var(--concrete); }
 .signs button[aria-current="page"] { background: var(--concrete); color: var(--ink); border-color: var(--concrete); }
 
@@ -150,6 +160,22 @@ h4 { font-size: 28px; margin-bottom: 8px; }
 .lockdown-title { font-family: var(--stencil); font-weight: 900; font-size: 64px; line-height: 1; }
 .lockdown-timer { font-family: var(--stencil); font-weight: 700; font-size: 44px; line-height: 1.1; }
 .lockdown p { max-width: 52ch; margin: 10px 0 0; position: relative; z-index: 1; }
+.lockdown-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 18px; position: relative; z-index: 1; }
+.lockdown-pay span { font-size: 14px; }
+
+/* ---------- daily ration ---------- */
+
+.ration { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; margin-bottom: 20px; background: var(--panel-deep); border-left: 8px solid var(--panel-line); }
+.ration.ready { border-left-color: var(--orange); }
+.ration div { display: grid; }
+.ration span { color: var(--concrete-dim); font-size: 14px; }
+.ration-wait { white-space: nowrap; }
+
+/* ---------- commissary ---------- */
+
+.shelf + .shelf { margin-top: 28px; }
+.shelf .hint { margin-bottom: 8px; }
+.buy-use { display: flex; gap: 8px; }
 
 /* ---------- results ---------- */
 
@@ -255,6 +281,16 @@ input[type=range] { accent-color: var(--orange); flex: 1; }
   #toast, #toast.show, .meter-fill { transition: none; }
 }
 
+/* ---------- small laptops and tablets ---------- */
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .game { grid-template-columns: 240px 1fr; gap: 16px; }
+  .mugshot { height: 180px; }
+  .mugshot img { width: 120px; height: 120px; }
+  .id-card h2 { font-size: 32px; }
+  .signs button { font-size: 18px; padding: 6px 10px; }
+}
+
 /* ---------- phones ---------- */
 
 @media (max-width: 760px) {
@@ -279,11 +315,14 @@ input[type=range] { accent-color: var(--orange); flex: 1; }
     height: var(--nav-h); margin: 0; gap: 0;
     background: var(--ink); border-top: 2px solid var(--panel);
   }
+  .label-long { display: none; }
+  .label-short { display: inline; }
+  .signs { overflow: visible; }
   .signs button {
     flex: 1; flex-direction: column; justify-content: center; gap: 2px;
     border: 0; background: none; padding: 4px 0; font-size: 13px;
   }
-  .signs svg { width: 22px; height: 22px; }
+  .signs svg { display: block; }
   .signs button[aria-current="page"] { background: none; color: var(--orange); }
 
   .view { padding: 18px 14px; min-height: 0; }

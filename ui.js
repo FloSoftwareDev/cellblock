@@ -1,4 +1,4 @@
-import { refreshMe } from "./state.js";
+import { game, refreshMe, releaseCost } from "./state.js";
 
 export function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -58,15 +58,21 @@ export function sectionHeader(title, hint) {
 }
 
 // Big panel shown in place of actions while the player is in solitary or the infirmary.
+// The app wires up the [data-release] button for every screen.
 export function lockdownPanel(lock) {
+  const cost = releaseCost(game.me, lock);
   const copy = lock.kind === "solitary"
-    ? { title: "Solitary", text: "The guards caught you. You can't commit crimes, train, fight or gamble until you're let out." }
-    : { title: "Infirmary", text: "You lost a fight. You can't commit crimes, train, fight or gamble until you're patched up." };
+    ? { title: "Solitary", text: "The guards caught you. You can't commit crimes, train, fight or gamble until you're let out.", pay: "Bribe a guard" }
+    : { title: "Infirmary", text: "You lost a fight. You can't commit crimes, train, fight or gamble until you're patched up.", pay: "Pay the medic" };
   return `
     <div class="lockdown ${lock.kind}">
       <div class="lockdown-title">${copy.title}</div>
       <div class="lockdown-timer">${timer(lock.until)}</div>
       <p>${copy.text}</p>
+      <div class="lockdown-pay">
+        <button class="primary" data-release>${copy.pay}</button>
+        <span>${money(cost)} to get out now. Food and medical supplies still work.</span>
+      </div>
     </div>`;
 }
 
