@@ -3,34 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MiniWar Base Planner</title>
+  <title>Cellblock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&family=Big+Shoulders+Stencil+Display:wght@700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>MiniWar Base Planner</h1>
-    <div class="stats">
-      <div>Gems / hour <strong id="gemsHour">0</strong></div>
-      <div>Gems / day <strong id="gemsDay">0</strong></div>
-      <div>Super workers <strong id="superWorkers">0 / 0</strong></div>
-    </div>
-    <div class="toolbar">
-      <label><input id="biggerPlot" type="checkbox"> Bigger Plot <span id="plotSize" class="muted"></span></label>
-      <label>Zoom <input id="zoom" type="range" min="4" max="24" value="8"></label>
-      <button id="undoBtn" title="Ctrl+Z">Undo</button>
-      <button id="clearBtn">Clear</button>
-      <button id="shareBtn">Copy share link</button>
-    </div>
-  </header>
-  <main>
-    <aside id="palettePanel">
-      <input id="search" type="search" placeholder="Search buildings…">
-      <div id="palette"></div>
-    </aside>
-    <section id="viewport"><div id="grid"></div></section>
-    <aside id="inspector"></aside>
-  </main>
-  <footer>Drag buildings onto the plot · Drag to move · Alt+drag or Ctrl+D to duplicate · R rotate · Del remove · Ctrl+Z undo</footer>
+  <main id="app"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
