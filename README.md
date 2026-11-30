@@ -1,5 +1,7 @@
 # Cellblock
 
+**Play:** https://flosoftwaredev.github.io/cellblock/
+
 A browser game for the clan: do time, commit crimes, train, fight other inmates for cash and gamble it at the casino. Players sign in with Discord.
 
 - **Page:** a static site (`index.html`, `app.js`, `style.css`) hosted on GitHub Pages.
@@ -20,7 +22,7 @@ A browser game for the clan: do time, commit crimes, train, fight other inmates 
 2. **Discord app:** at discord.com/developers/applications click **New Application**. Under **OAuth2**, copy the Client ID and Client Secret, and add this redirect:
    `https://YOUR-PROJECT.supabase.co/auth/v1/callback`
 3. **Discord login in Supabase:** under **Authentication → Sign In / Providers → Discord**, turn it on and paste the Client ID and Secret.
-4. **Site address:** under **Authentication → URL Configuration**, set **Site URL** to your GitHub Pages address, e.g. `https://flosoftwaredev.github.io/miniwar-base-planner/`, and add the same address under **Redirect URLs**.
+4. **Site address:** under **Authentication → URL Configuration**, set **Site URL** to your GitHub Pages address, e.g. `https://flosoftwaredev.github.io/cellblock/`, and add the same address under **Redirect URLs**.
 5. **Connect the page:** under **Project Settings → API Keys**, copy the Project URL and the publishable key into `config.js`. The publishable key is safe to publish; it can only do what the database rules allow.
 6. **GitHub Pages:** in the repo's **Settings → Pages**, deploy from branch `main`, folder `/ (root)`.
 
