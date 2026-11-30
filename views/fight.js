@@ -16,7 +16,7 @@ export async function render(view) {
   const me = game.me;
   const lock = lockdown(me);
   const players = await select(supabase.from("players")
-    .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, solitary_until, infirmary_until")
+    .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs(tag)")
     .neq("id", me.id).order("level", { ascending: false }).limit(50));
   const items = await loadItems();
   const mine = effectiveStats(me, items);
@@ -31,7 +31,8 @@ export async function render(view) {
           <ol class="fight-log">${last.rounds.map((r) => `<li>${esc(r)}</li>`).join("")}</ol></details>
       </div>` : ""}
     ${players.length ? `<ul class="rows">${players.map((p) => {
-      const away = p.solitary_until && new Date(p.solitary_until) > Date.now() ? "In solitary"
+      const away = me.gang_id && p.gang_id === me.gang_id ? "In your gang"
+        : p.solitary_until && new Date(p.solitary_until) > Date.now() ? "In solitary"
         : p.infirmary_until && new Date(p.infirmary_until) > Date.now() ? "In the infirmary" : "";
       const theirs = effectiveStats(p, items);
       const o = odds(mine, theirs);
@@ -40,7 +41,7 @@ export async function render(view) {
       <li class="row ${away ? "locked" : ""}">
         <div class="avatar">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : esc(p.name[0])}</div>
         <div class="row-main">
-          <strong>${esc(p.name)}</strong>
+          <strong><button class="name-link" data-profile="${p.id}">${esc(p.name)}</button>${p.gang ? ` <span class="gang-tag">${esc(p.gang.tag)}</span>` : ""}</strong>
           <span>Level ${p.level}. ${theirs.strength} strength, ${theirs.defense} defense, ${theirs.speed} speed${gear ? `, carrying ${gear}` : ""}.</span>
           <span class="odds ${o.cls}">${away || o.label}</span>
         </div>

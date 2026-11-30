@@ -1,6 +1,6 @@
 import { supabase } from "./api.js";
 import { GAME_NAME } from "./config.js";
-import { rpc } from "./api.js";
+import { rpc, select } from "./api.js";
 import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, effectiveStats } from "./state.js";
 import { esc, money, timer, clock, act } from "./ui.js";
 import * as yard from "./views/yard.js";
@@ -9,6 +9,7 @@ import * as gym from "./views/gym.js";
 import * as fight from "./views/fight.js";
 import * as casino from "./views/casino.js";
 import * as commissary from "./views/commissary.js";
+import * as gangs from "./views/gangs.js";
 import * as ranks from "./views/ranks.js";
 
 const SECTIONS = {
@@ -17,8 +18,9 @@ const SECTIONS = {
   gym: { label: "Gym", view: gym, icon: "M2 10h3V7h3v10H5v-3H2z M16 7h3v3h3v4h-3v3h-3z M8 11h8v2H8z" },
   fight: { label: "Fight", view: fight, icon: "M5 3l6 6-2 2 4 4 2-2 6 6-3 3-6-6 2-2-4-4-2 2-6-6z" },
   commissary: { label: "Commissary", short: "Shop", view: commissary, icon: "M3 4h3l2 10h10l2-7H7 M9 18a2 2 0 1 0 0 .1z M17 18a2 2 0 1 0 0 .1z" },
+  gangs: { label: "Gangs", view: gangs, icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M2 20c0-3 3-6 6-6s6 3 6 6z M12 20c.3-2.2 1.5-4.3 3.5-5.5 3.2-.8 6.5 2 6.5 5.5z" },
   casino: { label: "Casino", view: casino, icon: "M4 4h16v16H4z M8 8h2v2H8z M14 8h2v2h-2z M11 11h2v2h-2z M8 14h2v2H8z M14 14h2v2h-2z" },
-  ranks: { label: "Rankings", view: ranks, icon: "M4 20V10h4v10z M10 20V4h4v16z M16 20v-7h4v7z" },
+  ranks: { label: "Rankings", short: "Ranks", view: ranks, icon: "M4 20V10h4v10z M10 20V4h4v16z M16 20v-7h4v7z" },
 };
 
 const app = document.getElementById("app");
@@ -51,7 +53,8 @@ function renderShell() {
     <div class="block">
       <nav class="signs" aria-label="Sections">${nav}</nav>
       <section id="view" class="view" aria-live="polite"></section>
-    </div>`;
+    </div>
+    <dialog id="profile" class="profile" aria-label="Inmate profile"></dialog>`;
   for (const btn of app.querySelectorAll("[data-section]")) btn.onclick = () => go(btn.dataset.section);
   // The lockdown panel appears on several screens; its pay button works the same everywhere.
   document.getElementById("view").addEventListener("click", async (e) => {
@@ -59,9 +62,60 @@ function renderShell() {
     if (!btn) return;
     if (await act(btn, () => rpc("buy_release"))) await go(section);
   });
+  // Any player name marked data-profile opens their profile.
+  app.addEventListener("click", (e) => {
+    const link = e.target.closest("[data-profile]");
+    if (link) openProfile(link.dataset.profile);
+  });
+}
+
+async function openProfile(id) {
+  const dialog = document.getElementById("profile");
+  const [p, items] = await Promise.all([
+    select(supabase.from("players")
+      .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs(name, tag)")
+      .eq("id", id).single()),
+    loadItems(),
+  ]);
+  const stats = effectiveStats(p, items);
+  const gear = [items[p.weapon_id], items[p.armor_id]].filter(Boolean).map((i) => esc(i.name)).join(" and ");
+  const away = lockdown(p);
+  const sameGang = p.gang_id && p.gang_id === game.me.gang_id;
+  const reason = p.id === game.me.id ? "This is you" : sameGang ? "In your gang"
+    : away ? (away.kind === "solitary" ? "In solitary" : "In the infirmary") : "";
+  dialog.innerHTML = `
+    <div class="profile-card">
+      <div class="mugshot small">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : `<span class="initial">${esc(p.name[0])}</span>`}</div>
+      <div class="profile-body">
+        <h3>${esc(p.name)}</h3>
+        <p class="hint">Level ${p.level}${p.gang ? `, ${esc(p.gang.name)} <span class="gang-tag">${esc(p.gang.tag)}</span>` : ", no gang"}</p>
+        <dl class="stats dark">
+          <div><dt>Strength</dt><dd>${stats.strength}</dd></div>
+          <div><dt>Defense</dt><dd>${stats.defense}</dd></div>
+          <div><dt>Speed</dt><dd>${stats.speed}</dd></div>
+        </dl>
+        <p class="hint">${gear ? `Carrying ${gear}.` : "No gear."}</p>
+        <div class="profile-actions">
+          <button class="primary" data-attack-profile ${reason ? "disabled" : ""}>Attack</button>
+          <button class="secondary" data-close>Close</button>
+          ${reason ? `<small>${reason}</small>` : ""}
+        </div>
+      </div>
+    </div>`;
+  dialog.querySelector("[data-close]").onclick = () => dialog.close();
+  const attack = dialog.querySelector("[data-attack-profile]");
+  attack.onclick = async () => {
+    const r = await act(attack, async () => {
+      const res = await rpc("attack", { target_id: p.id });
+      return { ...res, tone: res.result === "win" ? "good" : res.result === "loss" ? "bad" : "info" };
+    });
+    if (r) { dialog.close(); await go(section); }
+  };
+  dialog.showModal();
 }
 
 async function go(key) {
+  SECTIONS[section].view.leave?.();
   section = key;
   for (const btn of app.querySelectorAll("[data-section]")) {
     btn.setAttribute("aria-current", btn.dataset.section === key ? "page" : "false");
@@ -95,6 +149,7 @@ async function renderCard(me) {
     <div class="id-body">
       <div class="inmate-no">Inmate ${parseInt(me.id.replace(/-/g, "").slice(0, 8), 16) % 100000}</div>
       <h2>${esc(me.name)}</h2>
+      ${me.gang_id ? `<p class="card-gang"><span class="gang-tag">${esc((await gangTag(me.gang_id)))}</span></p>` : ""}
       <p class="status ${lock ? lock.kind : "free"}">${lock
         ? `${lock.kind === "solitary" ? "In solitary" : "In the infirmary"}, out in ${timer(lock.until)}`
         : "On the yard"}</p>
@@ -111,6 +166,13 @@ async function renderCard(me) {
       <button class="link" id="logoutBtn">Sign out</button>
     </div>`;
   document.getElementById("logoutBtn").onclick = () => supabase.auth.signOut();
+}
+
+let gangCache = {};
+
+async function gangTag(id) {
+  gangCache[id] ??= (await select(supabase.from("gangs").select("tag").eq("id", id).single())).tag;
+  return gangCache[id];
 }
 
 // ---------- timers ----------
