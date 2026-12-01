@@ -9,7 +9,7 @@ A browser game for the clan: do time, commit crimes, train, gear up, fight other
 
 ## The prison map
 
-The whole game is a top-down prison (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Walk with the arrow keys or WASD, or click or tap where you want to go. Stand next to something and press E (or tap the button that appears) to use it:
+The whole game is a top-down prison (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Walk with the arrow keys or WASD, or click or tap where you want to go. A minimap in the corner (M toggles it, desktop only by default) shows the guards and other inmates. Stand next to something and press E (or tap the button that appears) to use it:
 
 - **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed, right on the map.
 - **Hustle board** (cell block): crimes. **Commissary counter:** shop and market. **Card tables and slot machines:** the casino. **Notice board** (hall): rankings. **Gang wall** (yard): gangs.

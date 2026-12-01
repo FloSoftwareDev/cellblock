@@ -51,7 +51,7 @@ function renderShell() {
         train at the gym equipment, take jobs at the hustle board in the cell block, shop at the commissary counter, gamble at the casino tables,
         or fish in the yard pond.
         Dig a tunnel from the loose tile in any cell to escape, but watch out for the guards.
-        Click another inmate to size them up or start a fight.</p>
+        Click another inmate to size them up or start a fight. Press <kbd>M</kbd> to show or hide the minimap.</p>
       <button class="secondary" id="welcomeClose">Got it</button>
     </div>
     <div id="action" class="action" hidden></div>

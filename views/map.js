@@ -2,7 +2,7 @@
 import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
-import { W, H, SPAWN, LOCKUP_SPAWN, OUTSIDE_SPAWN, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
+import { W, H, rooms, SPAWN, LOCKUP_SPAWN, OUTSIDE_SPAWN, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
 import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCop } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
@@ -34,6 +34,7 @@ let canvas = null;
 let dpr = 1;
 let shownAction = "unset";
 let myTag = null;
+let minimapOn = window.innerWidth > 760; // M toggles it
 
 // ---------- positions ----------
 
@@ -391,6 +392,39 @@ function draw() {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(vignette, 0, 0);
+  if (minimapOn) drawMinimap(ctx, now);
+}
+
+// A small overview of the area you're in (the prison or the outside), bottom right, with everyone on it.
+function drawMinimap(ctx, now) {
+  const area = rooms[me.confinedTo === "outside" ? "outside" : "prison"];
+  const width = 220 * dpr;
+  const scale = width / (area.w * TILE);
+  const height = area.h * TILE * scale;
+  const pad = 16 * dpr;
+  const left = canvas.width - width - pad;
+  const top = canvas.height - height - pad;
+  ctx.globalAlpha = 0.9;
+  ctx.drawImage(worldImage, area.x * TILE * worldScale, area.y * TILE * worldScale, area.w * TILE * worldScale, area.h * TILE * worldScale,
+    left, top, width, height);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = "rgba(232, 102, 31, .8)";
+  ctx.lineWidth = 2 * dpr;
+  ctx.strokeRect(left, top, width, height);
+  const dot = (x, y, color, r) => {
+    const px = left + (x - area.x + 0.5) * TILE * scale;
+    const py = top + (y - area.y + 0.5) * TILE * scale;
+    if (px < left || py < top || px > left + width || py > top + height) return;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px, py, r * dpr, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const pt of PATROLS) { const g = patrolPosition(pt, now); dot(g.x, g.y, pt.kind === "guard" ? "#7fa8ef" : "#f06b5a", 3); }
+  for (const o of others.values()) { const q = at(o); dot(q.x, q.y, "#f4f1ea", 3); }
+  const mine = at(me);
+  dot(mine.x, mine.y, "#1c2e27", 5.5);
+  dot(mine.x, mine.y, "#e8661f", 4);
 }
 
 // ---------- input ----------
@@ -407,6 +441,7 @@ function onKeyDown(e) {
     return;
   }
   if ((e.key.toLowerCase() === "e" || e.key === "Enter") && !e.repeat) useAction(currentAction());
+  if (e.key.toLowerCase() === "m" && !e.repeat) minimapOn = !minimapOn;
 }
 
 function onKeyUp(e) {
@@ -439,7 +474,7 @@ export async function start(container, appHooks) {
     worldImage = await renderWorld(worldScale);
   }
   placeMe(regionFor(game.me));
-  container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to. Click or tap to walk somewhere."></canvas>
+  container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to, M for the minimap. Click or tap to walk somewhere."></canvas>
     <div id="fx" class="fx" hidden><span></span></div>`;
   canvas = container.querySelector("canvas");
   sizeCanvas();
