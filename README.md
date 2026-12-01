@@ -42,6 +42,10 @@ Other players' positions and animations travel over Supabase Realtime broadcast 
 - **Yard chat:** live chat for everyone, at most one message every 3 seconds.
 - **Levels:** each level needs level × 100 xp and adds 5 max energy and 10 max health.
 
+## Admin panel
+
+Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) can give or take cash from one player or give cash to everyone, release players from solitary or the infirmary, refill energy and health, make or remove admins, and open or close the casino and set its minimum and maximum bet (`public.settings`). Every admin action goes to `admin_log`, which only admins can read. Admins can't remove their own admin rights.
+
 ## Discord bot merger
 
 Every player has a `discord_id` (their Discord user id, from the login), so the game's players can later be matched to the clan bot's users for a shared economy.

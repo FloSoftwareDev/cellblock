@@ -460,3 +460,17 @@ button.hold:hover { border-color: var(--panel-line); }
   .hud-buttons { flex-wrap: nowrap; gap: 6px; }
   .hud-btn { flex: 1; padding: 8px 6px; font-size: 14px; }
 }
+
+/* Admin panel */
+.admin-row { align-items: flex-start; flex-wrap: wrap; }
+.admin-actions { display: grid; gap: 8px; justify-items: end; }
+.admin-cash { display: flex; gap: 6px; }
+.admin-cash input { width: 110px; }
+.admin-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.admin-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.admin-log time { color: var(--concrete-dim); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.sell-fields label.check { display: flex; align-items: center; gap: 8px; align-self: center; }
+@media (max-width: 600px) {
+  .admin-actions { justify-items: stretch; width: 100%; }
+  .admin-buttons { justify-content: flex-start; }
+}

@@ -10,9 +10,10 @@ import * as casino from "./views/casino.js";
 import * as gangs from "./views/gangs.js";
 import * as ranks from "./views/ranks.js";
 import * as fishing from "./views/fishing.js";
+import * as admin from "./views/admin.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -41,6 +42,7 @@ function renderShell() {
       <button class="hud-btn" id="rationBtn" title="Collect your daily ration" hidden>Ration</button>
       <button class="hud-btn" data-open="yard">Chat</button>
       <button class="hud-btn" data-open="gangs">Gang</button>
+      <button class="hud-btn" data-open="admin" id="adminBtn" hidden>Admin</button>
       <button class="hud-btn" id="signOutBtn">Sign out</button>
     </div>
     <div id="welcome" class="welcome-tip" hidden>
@@ -221,6 +223,7 @@ async function renderHud(me) {
       </div>` : ""}`;
   const readyAt = dailyReadyAt(me);
   document.getElementById("rationBtn").hidden = !!readyAt && new Date(readyAt) > Date.now();
+  document.getElementById("adminBtn").hidden = !me.is_admin;
   world.syncLockdown();
 }
 

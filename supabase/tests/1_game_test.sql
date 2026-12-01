@@ -128,8 +128,8 @@ end $$;
 
 -- casino
 reset role; update players set cash = 1000000, infirmary_until = null, hp = max_hp where name = 'Alice'; set role authenticated;
-select pg_temp.expect_error($$select play_slots(0)$$, 'at least $1');
-select pg_temp.expect_error($$select play_slots(99999999)$$, 'have that much');
+select pg_temp.expect_error($$select play_slots(0)$$, 'minimum bet is $1');
+select pg_temp.expect_error($$select play_slots(1000001)$$, 'maximum bet is');
 select pg_temp.expect_error($$select play_dice(10, 99)$$, 'between 2 and 95');
 do $$
 declare r json; before bigint; after bigint; net bigint := 0;

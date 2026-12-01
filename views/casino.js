@@ -1,4 +1,4 @@
-import { rpc } from "../api.js";
+import { supabase, rpc, select } from "../api.js";
 import { game, lockdown } from "../state.js";
 import { money, act, sectionHeader, lockdownPanel } from "../ui.js";
 
@@ -22,7 +22,7 @@ let pokerHolds = [false, false, false, false, false];
 const PAYTABLE = [["Royal flush", 250], ["Straight flush", 50], ["Four of a kind", 25], ["Full house", 9], ["Flush", 6],
   ["Straight", 4], ["Three of a kind", 3], ["Two pair", 2], ["Jacks or better", 1]];
 
-function pokerTable(live) {
+function pokerTable(live, limits) {
   const cards = live?.cards ?? pokerResult?.cards;
   return `
     <form class="table poker" id="poker">
@@ -34,7 +34,7 @@ function pokerTable(live) {
       ${pokerResult && !live ? `<p class="outcome ${pokerResult.net > 0 ? "won" : pokerResult.net < 0 ? "lost" : ""}">${pokerResult.hand}. ${pokerResult.net > 0 ? `+${money(pokerResult.net)}` : pokerResult.net < 0 ? `−${money(-pokerResult.net)}` : "Bet returned"}</p>` : ""}
       <div class="bj-actions">
         ${live ? `<button class="primary" value="draw">Draw</button><small>Bet ${money(live.bet)}</small>`
-          : `<div class="bet"><label for="pokerBet">Bet</label><input id="pokerBet" type="number" min="1" max="${game.me.cash}" value="${pokerResult ? 10 : 10}" name="bet"></div>
+          : `<div class="bet"><label for="pokerBet">Bet</label><input id="pokerBet" type="number" min="${limits.min_bet}" max="${Math.min(game.me.cash, limits.max_bet)}" value="${Math.max(10, limits.min_bet)}" name="bet"></div>
              <button class="primary" value="deal">Deal</button>`}
       </div>
       <details class="paytable"><summary>Pays</summary>
@@ -49,7 +49,7 @@ const ROULETTE_BETS = {
   low: "1 to 18 (pays 1 to 1)", high: "19 to 36 (pays 1 to 1)", dozen: "A dozen (pays 2 to 1)", number: "One number (pays 35 to 1)",
 };
 
-function rouletteTable() {
+function rouletteTable(limits) {
   const needsPick = rouletteKind === "dozen" || rouletteKind === "number";
   return `
     <form class="table roulette" id="roulette">
@@ -63,7 +63,7 @@ function rouletteTable() {
               `<option value="${k}" ${k === rouletteKind ? "selected" : ""}>${label}</option>`).join("")}</select></div>
           ${needsPick ? `<div class="bet"><label for="roulettePick">${rouletteKind === "dozen" ? "Dozen (1-3)" : "Number (0-36)"}</label>
             <input id="roulettePick" name="pick" type="number" min="${rouletteKind === "dozen" ? 1 : 0}" max="${rouletteKind === "dozen" ? 3 : 36}" value="${rouletteKind === "dozen" ? 1 : 17}"></div>` : ""}
-          <div class="bet"><label for="rouletteBet">Bet</label><input id="rouletteBet" type="number" min="1" max="${game.me.cash}" value="10" name="bet"></div>
+          <div class="bet"><label for="rouletteBet">Bet</label><input id="rouletteBet" type="number" min="${limits.min_bet}" max="${Math.min(game.me.cash, limits.max_bet)}" value="${Math.max(10, limits.min_bet)}" name="bet"></div>
           <button class="primary">Spin</button>
         </div>
       </div>
@@ -86,7 +86,7 @@ function hand(label, cards, value, hidden) {
     </div>`;
 }
 
-function blackjackTable(live) {
+function blackjackTable(live, limits) {
   const shown = live ?? finishedHand;
   return `
     <form class="table blackjack" id="blackjack">
@@ -107,7 +107,7 @@ function blackjackTable(live) {
           <small>Bet ${money(live.bet)}</small>
         </div>` : `
         <div class="bj-actions">
-          <div class="bet"><label for="bjBet">Bet</label><input id="bjBet" type="number" min="1" max="${game.me.cash}" value="${finishedHand?.bet ?? 10}" name="bet"></div>
+          <div class="bet"><label for="bjBet">Bet</label><input id="bjBet" type="number" min="${limits.min_bet}" max="${Math.min(game.me.cash, limits.max_bet)}" value="${finishedHand?.bet ?? Math.max(10, limits.min_bet)}" name="bet"></div>
           <button class="primary" value="deal">Deal</button>
         </div>`}
     </form>`;
@@ -119,25 +119,31 @@ export async function render(view) {
     view.innerHTML = `${sectionHeader("Casino", "Blackjack, roulette, slots and dice, cash only.")}${lockdownPanel(lock)}`;
     return;
   }
-  const [live, pokerLive] = await Promise.all([rpc("blackjack_state"), rpc("poker_state")]);
+  const [[limits], live, pokerLive] = await Promise.all([
+    select(supabase.from("settings").select("casino_open, min_bet, max_bet")), rpc("blackjack_state"), rpc("poker_state")]);
+  const header = sectionHeader("Casino", `Blackjack, video poker, roulette, slots and dice, cash only. Bets from ${money(limits.min_bet)} to ${money(limits.max_bet)}.`);
+  if (!limits.casino_open && !live && !pokerLive) {
+    view.innerHTML = `${header}<p class="empty">The casino is closed right now. Check back later.</p>`;
+    return;
+  }
   view.innerHTML = `
-    ${sectionHeader("Casino", "Blackjack, video poker, roulette, slots and dice, cash only. On average the house keeps a few percent.")}
-    ${blackjackTable(live)}
-    ${pokerTable(pokerLive)}
+    ${header}
+    ${blackjackTable(live, limits)}
+    ${pokerTable(pokerLive, limits)}
     <div class="tables">
-      ${rouletteTable()}
+      ${rouletteTable(limits)}
       <form class="table" id="slots">
         <h4>Slots</h4>
         <div class="reels" aria-live="polite">${reels.map((s) => `<span>${REELS[s]}</span>`).join("")}</div>
         <p class="hint">Three of a kind pays: 🍒 or 🍋 9×, 🟫 25×, 7️⃣ 75×, 💎 300×.</p>
-        <div class="bet"><label for="slotsBet">Bet</label><input id="slotsBet" type="number" min="1" max="${game.me.cash}" value="10" name="bet"></div>
+        <div class="bet"><label for="slotsBet">Bet</label><input id="slotsBet" type="number" min="${limits.min_bet}" max="${Math.min(game.me.cash, limits.max_bet)}" value="${Math.max(10, limits.min_bet)}" name="bet"></div>
         <button class="primary">Spin</button>
         <p class="outcome">${slotsOut}</p>
       </form>
       <form class="table" id="dice">
         <h4>Dice</h4>
         <p class="hint">Roll 1–100. You win if the roll is at or under your number.</p>
-        <div class="bet"><label for="diceBet">Bet</label><input id="diceBet" type="number" min="1" max="${game.me.cash}" value="10" name="bet"></div>
+        <div class="bet"><label for="diceBet">Bet</label><input id="diceBet" type="number" min="${limits.min_bet}" max="${Math.min(game.me.cash, limits.max_bet)}" value="${Math.max(10, limits.min_bet)}" name="bet"></div>
         <div class="bet"><label for="under">Roll under</label><input id="under" type="range" min="2" max="95" value="${under}" name="under"><output>${under}</output></div>
         <p class="odds-line"></p>
         <button class="primary">Roll</button>
