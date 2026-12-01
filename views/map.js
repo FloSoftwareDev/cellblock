@@ -3,9 +3,11 @@ import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
 import { W, H, SPAWN, LOCKUP_SPAWN, walkable, actionAt, findPath, nearestWalkable } from "../map/world.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, skinFor } from "../map/draw.js";
+import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, drawVignette, skinFor } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
+// How close the camera is: bigger means larger, easier-to-read inmates and objects.
+const zoom = () => (window.innerWidth <= 760 ? 1.3 : 1.5);
 const BUBBLE_MS = 6000;
 const FLOAT_MS = 1400;
 const POSE_MS = { lift: 900, hurt: 1200 };
@@ -202,8 +204,8 @@ function sizeCanvas() {
 
 // The camera follows the player and never shows past the outer walls.
 function camera(pos) {
-  const vw = canvas.width / dpr;
-  const vh = canvas.height / dpr;
+  const vw = canvas.width / dpr / zoom();
+  const vh = canvas.height / dpr / zoom();
   const clamp = (v, view, world) => (world <= view ? (world - view) / 2 : Math.max(0, Math.min(world - view, v)));
   return { x: clamp((pos.x + 0.5) * TILE - vw / 2, vw, W * TILE), y: clamp((pos.y + 0.5) * TILE - vh / 2, vh, H * TILE), vw, vh };
 }
@@ -212,18 +214,23 @@ function draw() {
   const ctx = canvas.getContext("2d");
   const pos = at(me);
   const cam = camera(pos);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#243b32";
+  const z = zoom();
+  ctx.setTransform(dpr * z, 0, 0, dpr * z, 0, 0);
+  ctx.fillStyle = "#1c2e27";
   ctx.fillRect(0, 0, cam.vw, cam.vh);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(worldImage, -Math.round(cam.x), -Math.round(cam.y));
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  // Snap to whole device pixels so the pre-rendered prison stays crisp while the camera moves.
+  const ox = Math.round(cam.x * dpr * z) / (dpr * z);
+  const oy = Math.round(cam.y * dpr * z) / (dpr * z);
+  ctx.drawImage(worldImage, -ox, -oy, W * TILE, H * TILE);
 
   const now = Date.now();
   const step = Math.floor(now / 140) % 2 === 0;
   const people = [...others.entries()].map(([id, o]) => ({ id, o, p: at(o) }));
   people.push({ id: game.me.id, o: me, p: pos, you: true });
   people.sort((a, b) => a.p.y - b.p.y);
-  const screen = (p) => ({ x: Math.round(p.x * TILE - cam.x), y: Math.round(p.y * TILE - cam.y) });
+  const screen = (p) => ({ x: p.x * TILE - ox, y: p.y * TILE - oy });
   for (const { id, o, p, you } of people) {
     const s = screen(p);
     const posing = o.pose && o.poseUntil > now ? o.pose : null;
@@ -239,6 +246,8 @@ function draw() {
     const who = personById(f.id);
     if (who) { const s = screen(at(who)); drawFloat(ctx, s.x, s.y, f.text, f.color, (now - f.start) / FLOAT_MS); }
   }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawVignette(ctx, cam.vw * z, cam.vh * z);
 }
 
 // ---------- input ----------
@@ -265,8 +274,8 @@ function onKeyUp(e) {
 function onClick(e) {
   const box = canvas.getBoundingClientRect();
   const cam = camera(at(me));
-  const tx = Math.floor((e.clientX - box.left + cam.x) / TILE);
-  const ty = Math.floor((e.clientY - box.top + cam.y) / TILE);
+  const tx = Math.floor(((e.clientX - box.left) / zoom() + cam.x) / TILE);
+  const ty = Math.floor(((e.clientY - box.top) / zoom() + cam.y) / TILE);
   for (const [id, o] of others) {
     const p = at(o);
     if (Math.round(p.x) === tx && (Math.round(p.y) === ty || Math.round(p.y) - 1 === ty)) return hooks.openProfile(id);
@@ -279,7 +288,8 @@ function onClick(e) {
 
 export async function start(container, appHooks) {
   hooks = appHooks;
-  worldImage ??= await renderWorld();
+  // Pre-render at the screen's pixel density (at least 2x) so nothing looks pixelated.
+  worldImage ??= await renderWorld(Math.max(2, Math.ceil((window.devicePixelRatio || 1) * zoom())));
   placeMe(lockdown(game.me)?.kind ?? null);
   container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to. Click or tap to walk somewhere."></canvas>`;
   canvas = container.querySelector("canvas");

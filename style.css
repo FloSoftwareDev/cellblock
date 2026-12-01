@@ -336,6 +336,7 @@ kbd { font: 700 12px var(--body); padding: 2px 6px; border: 1px solid currentCol
   display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px;
   background: rgba(26, 34, 30, .92); border-top: 4px solid var(--orange); white-space: nowrap;
 }
+.action[hidden] { display: none; }
 .action-label { font-family: var(--stencil); font-weight: 900; font-size: 26px; line-height: 1; }
 .action small { color: var(--concrete-dim); }
 
