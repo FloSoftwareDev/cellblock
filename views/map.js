@@ -1,27 +1,34 @@
-import { supabase, select } from "../api.js";
-import { game, lockdown } from "../state.js";
-import { esc, timer } from "../ui.js";
-import { W, H, SPAWN, LOCKUP_SPAWN, walkable, zoneAt, findPath, nearestWalkable } from "../map/world.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, skinFor } from "../map/draw.js";
+// The game world: a full-window prison you walk around. Everything happens here; choices open pop-ups over it.
+import { supabase, rpc, select } from "../api.js";
+import { game, lockdown, refreshMe } from "../state.js";
+import { esc, toast } from "../ui.js";
+import { W, H, SPAWN, LOCKUP_SPAWN, walkable, actionAt, findPath, nearestWalkable } from "../map/world.js";
+import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, skinFor } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
 const BUBBLE_MS = 6000;
+const FLOAT_MS = 1400;
+const POSE_MS = { lift: 900, hurt: 1200 };
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
 let worldImage = null;
-let me = null; // { x, y, fromX, fromY, t, facing, path, confinedTo }
-const others = new Map(); // id -> { name, tag, x, y, fromX, fromY, t, facing, bubble, bubbleUntil }
-let myBubble = null;
+let me = null; // { x, y, fromX, fromY, t, facing, path, confinedTo, pose, poseUntil, bubble }
+const others = new Map(); // id -> same shape, plus name and tag
+let floats = []; // { id, text, color, start }
 let held = null;
+let busy = false;
 let frame = null;
 let channel = null;
-let cleanup = [];
 let lastSent = "";
-let renderToken = 0; // bumps on leave, so a slow render can tell it's been abandoned
+let hooks = null; // { openPanel, openProfile, panelOpen }
+let canvas = null;
+let dpr = 1;
+let shownAction = "unset";
+
+// ---------- positions ----------
 
 function at(p) {
-  // Interpolated position in tiles while walking between two tiles.
   return { x: p.fromX + (p.x - p.fromX) * Math.min(1, p.t), y: p.fromY + (p.y - p.fromY) * Math.min(1, p.t) };
 }
 
@@ -32,10 +39,8 @@ function placeMe(confinedTo) {
 
 function stepTo(nx, ny, facing) {
   me.facing = facing;
-  if (!walkable(nx, ny, me.confinedTo)) return false;
-  me.fromX = me.x; me.fromY = me.y;
-  me.x = nx; me.y = ny;
-  me.t = 0;
+  if (busy || !walkable(nx, ny, me.confinedTo)) return false;
+  Object.assign(me, { fromX: me.x, fromY: me.y, x: nx, y: ny, t: 0, pose: null });
   send();
   return true;
 }
@@ -50,21 +55,105 @@ function nextStep() {
   if (held) stepTo(me.x + held[0], me.y + held[1], held[2]);
 }
 
+// Keeps the player inside solitary or the infirmary while locked up, and lets them out after.
+export function syncLockdown() {
+  if (!me) return;
+  const lock = lockdown(game.me);
+  const confinedTo = lock ? lock.kind : null;
+  if (me.confinedTo !== confinedTo) {
+    placeMe(confinedTo);
+    lastSent = "";
+    send();
+  }
+}
+
+// ---------- effects ----------
+
+function pose(target, kind) {
+  Object.assign(target, { pose: kind, poseUntil: Date.now() + POSE_MS[kind] });
+}
+
+function float(id, text, color) {
+  floats.push({ id, text, color, start: Date.now() });
+}
+
+function personById(id) {
+  return id === game.me.id ? me : others.get(id);
+}
+
+// Plays a finished fight on the map: the loser reels, the winner gets the cash.
+export function showFight(targetId, result) {
+  if (result.result === "draw") {
+    float(game.me.id, "Draw", "#cfcbc2");
+    float(targetId, "Draw", "#cfcbc2");
+    return;
+  }
+  const loserId = result.result === "win" ? targetId : game.me.id;
+  const winnerId = loserId === targetId ? game.me.id : targetId;
+  const loser = personById(loserId);
+  if (loser) pose(loser, "hurt");
+  emote(loserId, "hurt");
+  float(loserId, "KO", "#f0a090");
+  if (result.cash) float(winnerId, `+$${Number(result.cash).toLocaleString()}`, "#8fc79b");
+}
+
+// ---------- actions ----------
+
+async function train(stat) {
+  busy = true;
+  pose(me, "lift");
+  emote(game.me.id, "lift");
+  try {
+    await rpc("train", { stat, sessions: 1 });
+    float(game.me.id, `+1 ${stat[0].toUpperCase() + stat.slice(1)}`, "#e8661f");
+  } catch (err) {
+    me.pose = null;
+    toast(err.message, "bad");
+  }
+  await refreshMe();
+  busy = false;
+}
+
+function useAction(action) {
+  if (!action || busy) return;
+  if (action.kind === "train") return train(action.stat);
+  hooks.openPanel(action.panel);
+}
+
+function renderAction() {
+  const box = document.getElementById("action");
+  const action = actionAt(me.x, me.y);
+  const id = action ? action.label : "";
+  if (shownAction === id) return;
+  shownAction = id;
+  box.hidden = !action;
+  if (!action) return;
+  box.innerHTML = `
+    <span class="action-label">${esc(action.label)}</span>
+    <button class="primary" id="actionBtn">${esc(action.verb)}</button>
+    ${action.kind === "train" ? "<small>5 energy</small>" : ""}
+    <kbd>E</kbd>`;
+  document.getElementById("actionBtn").onclick = () => useAction(actionAt(me.x, me.y));
+}
+
 // ---------- network ----------
 
 function send() {
-  const payload = { id: game.me.id, x: me.x, y: me.y, facing: me.facing };
   const key = `${me.x},${me.y},${me.facing}`;
   if (key === lastSent) return;
   lastSent = key;
-  channel?.send({ type: "broadcast", event: "move", payload });
+  channel?.send({ type: "broadcast", event: "move", payload: { id: game.me.id, x: me.x, y: me.y, facing: me.facing } });
+}
+
+function emote(id, kind) {
+  channel?.send({ type: "broadcast", event: "emote", payload: { id, kind } });
 }
 
 function moveOther(id, x, y, facing) {
   const o = others.get(id);
   if (!o) return;
   const cur = at(o);
-  Object.assign(o, { fromX: cur.x, fromY: cur.y, x, y, t: 0, facing });
+  Object.assign(o, { fromX: cur.x, fromY: cur.y, x, y, t: 0, facing, pose: null });
 }
 
 function connect(tag) {
@@ -72,60 +161,57 @@ function connect(tag) {
   channel = ch;
   ch
     .on("broadcast", { event: "move" }, ({ payload }) => moveOther(payload.id, payload.x, payload.y, payload.facing))
+    .on("broadcast", { event: "emote" }, ({ payload }) => {
+      const p = personById(payload.id);
+      if (p) pose(p, payload.kind);
+    })
     .on("presence", { event: "sync" }, () => {
       const state = ch.presenceState();
       for (const id of others.keys()) if (!state[id]) others.delete(id);
       for (const [id, metas] of Object.entries(state)) {
-        if (id === game.me.id) continue;
+        if (id === game.me.id || others.has(id)) continue;
         const m = metas[0];
-        if (!others.has(id)) others.set(id, { name: m.name, tag: m.tag, x: m.x, y: m.y, fromX: m.x, fromY: m.y, t: 1, facing: "down" });
+        others.set(id, { name: m.name, tag: m.tag, x: m.x, y: m.y, fromX: m.x, fromY: m.y, t: 1, facing: "down", path: [] });
       }
-      updateOnline();
+      const el = document.getElementById("online");
+      if (el) el.textContent = `${others.size + 1} on the block`;
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, ({ new: msg }) => {
-      const bubble = { text: msg.body, until: Date.now() + BUBBLE_MS };
-      if (msg.player_id === game.me.id) myBubble = bubble;
-      else if (others.has(msg.player_id)) others.get(msg.player_id).bubble = bubble;
+      const p = personById(msg.player_id);
+      if (p) p.bubble = { text: msg.body, until: Date.now() + BUBBLE_MS };
     })
     .subscribe((status) => {
-      // The map may have been left while connecting; only announce on a channel that's still ours.
+      // The game may have been closed while connecting; only announce on a channel that's still ours.
       if (status === "SUBSCRIBED" && channel === ch) ch.track({ name: game.me.name, tag, x: me.x, y: me.y });
     });
   // Late joiners learn where everyone is from a periodic heartbeat.
-  const beat = setInterval(() => { lastSent = ""; send(); }, 4000);
-  cleanup.push(() => clearInterval(beat));
+  heartbeat = setInterval(() => { lastSent = ""; send(); }, 4000);
+}
+let heartbeat = null;
+
+// ---------- drawing ----------
+
+function sizeCanvas() {
+  dpr = window.devicePixelRatio || 1;
+  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
 }
 
-function updateOnline() {
-  const el = document.getElementById("online");
-  if (el) el.textContent = others.size ? `${others.size + 1} inmates on the block` : "Nobody else around right now";
-}
-
-// ---------- rendering ----------
-
-function sizeCanvas(canvas) {
-  const dpr = window.devicePixelRatio || 1;
-  const width = canvas.parentElement.clientWidth;
-  const height = Math.min(window.innerWidth <= 760 ? window.innerHeight * 0.55 : 600, H * TILE);
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-  return dpr;
-}
-
-// The camera follows the player, clamped so it never shows past the walls.
-function camera(canvas, dpr, pos) {
+// The camera follows the player and never shows past the outer walls.
+function camera(pos) {
   const vw = canvas.width / dpr;
   const vh = canvas.height / dpr;
   const clamp = (v, view, world) => (world <= view ? (world - view) / 2 : Math.max(0, Math.min(world - view, v)));
   return { x: clamp((pos.x + 0.5) * TILE - vw / 2, vw, W * TILE), y: clamp((pos.y + 0.5) * TILE - vh / 2, vh, H * TILE), vw, vh };
 }
 
-function draw(canvas, dpr) {
+function draw() {
   const ctx = canvas.getContext("2d");
   const pos = at(me);
-  const cam = camera(canvas, dpr, pos);
+  const cam = camera(pos);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#243b32";
   ctx.fillRect(0, 0, cam.vw, cam.vh);
@@ -137,110 +223,71 @@ function draw(canvas, dpr) {
   const people = [...others.entries()].map(([id, o]) => ({ id, o, p: at(o) }));
   people.push({ id: game.me.id, o: me, p: pos, you: true });
   people.sort((a, b) => a.p.y - b.p.y);
+  const screen = (p) => ({ x: Math.round(p.x * TILE - cam.x), y: Math.round(p.y * TILE - cam.y) });
   for (const { id, o, p, you } of people) {
-    const sx = Math.round(p.x * TILE - cam.x);
-    const sy = Math.round(p.y * TILE - cam.y);
-    drawInmate(ctx, sx, sy, { facing: o.facing, step: o.t < 1 && step, skin: skinFor(id), you });
+    const s = screen(p);
+    const posing = o.pose && o.poseUntil > now ? o.pose : null;
+    drawInmate(ctx, s.x, s.y, { facing: o.facing, step: o.t < 1 && step, skin: skinFor(id), you, pose: posing, phase: (now % 900) / 900 });
   }
   for (const { o, p, you } of people) {
-    const sx = Math.round(p.x * TILE - cam.x);
-    const sy = Math.round(p.y * TILE - cam.y);
-    drawLabel(ctx, sx, sy, you ? game.me.name : o.name, you ? null : o.tag);
-    const bubble = you ? myBubble : o.bubble;
-    if (bubble && bubble.until > now) drawBubble(ctx, sx, sy, bubble.text);
+    const s = screen(p);
+    drawLabel(ctx, s.x, s.y, you ? game.me.name : o.name, you ? null : o.tag);
+    if (o.bubble && o.bubble.until > now) drawBubble(ctx, s.x, s.y, o.bubble.text);
+  }
+  floats = floats.filter((f) => now - f.start < FLOAT_MS);
+  for (const f of floats) {
+    const who = personById(f.id);
+    if (who) { const s = screen(at(who)); drawFloat(ctx, s.x, s.y, f.text, f.color, (now - f.start) / FLOAT_MS); }
   }
 }
 
-function updatePrompt(go) {
-  const box = document.getElementById("zonePrompt");
-  if (!box) return;
-  const z = zoneAt(me.x, me.y);
-  const id = z ? z.id : "";
-  if (box.dataset.zone === id) return;
-  box.dataset.zone = id;
-  box.innerHTML = z
-    ? `<span>${esc(z.label)}</span><button class="primary" id="enterZone">Enter</button><small>or press E</small>`
-    : `<span class="hint">Walk into a room to use it. Click another inmate to see their profile or attack.</span>`;
-  if (z) document.getElementById("enterZone").onclick = () => go(z.section);
+// ---------- input ----------
+
+function onKeyDown(e) {
+  if (hooks.panelOpen() || e.target.matches("input, select, textarea") || document.querySelector("dialog[open]")) return;
+  const k = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
+  if (k) {
+    e.preventDefault();
+    held = k;
+    me.path = [];
+    // A quick tap moves one tile even if the key is released before the next frame.
+    if (me.t >= 1 && !e.repeat) stepTo(me.x + k[0], me.y + k[1], k[2]);
+    return;
+  }
+  if ((e.key.toLowerCase() === "e" || e.key === "Enter") && !e.repeat) useAction(actionAt(me.x, me.y));
 }
 
-// ---------- view ----------
-
-export function leave() {
-  renderToken++;
-  cancelAnimationFrame(frame);
-  for (const fn of cleanup) fn();
-  cleanup = [];
-  if (channel) supabase.removeChannel(channel);
-  channel = null;
-  others.clear();
-  held = null;
-  lastSent = "";
+function onKeyUp(e) {
+  const k = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
+  if (k && held === k) held = null;
 }
 
-export async function render(view, { go, openProfile }) {
-  leave();
-  const token = renderToken;
+function onClick(e) {
+  const box = canvas.getBoundingClientRect();
+  const cam = camera(at(me));
+  const tx = Math.floor((e.clientX - box.left + cam.x) / TILE);
+  const ty = Math.floor((e.clientY - box.top + cam.y) / TILE);
+  for (const [id, o] of others) {
+    const p = at(o);
+    if (Math.round(p.x) === tx && (Math.round(p.y) === ty || Math.round(p.y) - 1 === ty)) return hooks.openProfile(id);
+  }
+  const target = nearestWalkable(tx, ty, me.confinedTo);
+  me.path = target ? findPath({ x: me.x, y: me.y }, target, me.confinedTo) ?? [] : [];
+}
+
+// ---------- lifecycle ----------
+
+export async function start(container, appHooks) {
+  hooks = appHooks;
   worldImage ??= await renderWorld();
-  if (token !== renderToken) return;
-  const lock = lockdown(game.me);
-  const confinedTo = lock ? lock.kind : null;
-  if (!me || me.confinedTo !== confinedTo || !walkable(me.x, me.y, confinedTo)) placeMe(confinedTo);
-  me.path = [];
-
-  view.innerHTML = `
-    <div class="map-head">
-      <h3>The block</h3>
-      <span id="online" class="hint">Looking around…</span>
-    </div>
-    ${lock ? `<p class="map-lock ${lock.kind}">${lock.kind === "solitary" ? "Locked in solitary" : "Stuck in the infirmary"} for ${timer(lock.until)}. Open any tab to pay your way out.</p>` : ""}
-    <div class="map-frame"><canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Use the arrow keys or WASD to walk, or click where you want to go."></canvas></div>
-    <div id="zonePrompt" class="zone-prompt" data-zone="none"></div>
-    <p class="hint map-keys">Arrow keys or WASD to walk. Click or tap anywhere to walk there.</p>`;
-
-  const canvas = view.querySelector("#mapCanvas");
-  let dpr = sizeCanvas(canvas);
-  const onResize = () => { dpr = sizeCanvas(canvas); };
-  window.addEventListener("resize", onResize);
-  cleanup.push(() => window.removeEventListener("resize", onResize));
-
-  const typing = (e) => e.target.matches("input, select, textarea") || document.querySelector("dialog[open]");
-  const onKeyDown = (e) => {
-    if (typing(e)) return;
-    const k = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
-    if (k) {
-      e.preventDefault();
-      held = k;
-      me.path = [];
-      // A quick tap moves one tile even if the key is released before the next frame.
-      if (me.t >= 1 && !e.repeat) stepTo(me.x + k[0], me.y + k[1], k[2]);
-      return;
-    }
-    if (e.key.toLowerCase() === "e" || e.key === "Enter") {
-      const z = zoneAt(me.x, me.y);
-      if (z) go(z.section);
-    }
-  };
-  const onKeyUp = (e) => {
-    const k = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
-    if (k && held === k) held = null;
-  };
+  placeMe(lockdown(game.me)?.kind ?? null);
+  container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to. Click or tap to walk somewhere."></canvas>`;
+  canvas = container.querySelector("canvas");
+  sizeCanvas();
+  window.addEventListener("resize", sizeCanvas);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
-  cleanup.push(() => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); });
-
-  canvas.addEventListener("click", (e) => {
-    const rectEl = canvas.getBoundingClientRect();
-    const cam = camera(canvas, dpr, at(me));
-    const tx = Math.floor((e.clientX - rectEl.left + cam.x) / TILE);
-    const ty = Math.floor((e.clientY - rectEl.top + cam.y) / TILE);
-    for (const [id, o] of others) {
-      const p = at(o);
-      if (Math.round(p.x) === tx && (Math.round(p.y) === ty || Math.round(p.y) - 1 === ty)) return openProfile(id);
-    }
-    const target = nearestWalkable(tx, ty, me.confinedTo);
-    me.path = target ? findPath({ x: me.x, y: me.y }, target, me.confinedTo) ?? [] : [];
-  });
+  canvas.addEventListener("click", onClick);
 
   let lastTime = performance.now();
   const loop = (now) => {
@@ -249,12 +296,29 @@ export async function render(view, { go, openProfile }) {
     if (me.t < 1) me.t += dt / STEP_SECONDS;
     if (me.t >= 1) { me.t = 1; nextStep(); }
     for (const o of others.values()) if (o.t < 1) o.t = Math.min(1, o.t + dt / STEP_SECONDS);
-    draw(canvas, dpr);
-    updatePrompt(go);
+    draw();
+    renderAction();
     frame = requestAnimationFrame(loop);
   };
   frame = requestAnimationFrame(loop);
+  canvas.focus();
 
   const tag = game.me.gang_id ? (await select(supabase.from("gangs").select("tag").eq("id", game.me.gang_id).single())).tag : null;
-  if (token === renderToken) connect(tag);
+  if (canvas) connect(tag);
+}
+
+export function stop() {
+  cancelAnimationFrame(frame);
+  clearInterval(heartbeat);
+  window.removeEventListener("resize", sizeCanvas);
+  window.removeEventListener("keydown", onKeyDown);
+  window.removeEventListener("keyup", onKeyUp);
+  if (channel) supabase.removeChannel(channel);
+  channel = null;
+  canvas = null;
+  others.clear();
+  floats = [];
+  held = null;
+  lastSent = "";
+  shownAction = "unset";
 }

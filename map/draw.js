@@ -185,8 +185,46 @@ export async function renderWorld() {
   return canvas;
 }
 
+// Text that floats up and fades, like "+1 Strength". progress runs 0 → 1.
+export function drawFloat(ctx, x, y, text, color, progress) {
+  ctx.font = `900 18px "Big Shoulders Stencil Display", Impact, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.globalAlpha = 1 - progress;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(text, x + TILE / 2 + 1, y - 20 - progress * 30 + 1);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x + TILE / 2, y - 20 - progress * 30);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
+}
+
 // An inmate in an orange jumpsuit, seen from above-front. `step` animates the legs.
-export function drawInmate(ctx, x, y, { facing, step, skin, you }) {
+// pose "lift" holds a barbell overhead; pose "hurt" flashes red.
+export function drawInmate(ctx, x, y, { facing, step, skin, you, pose, phase = 0 }) {
+  if (pose === "lift") return drawLifter(ctx, x, y, skin, you, phase);
+  if (pose === "hurt") {
+    drawInmate(ctx, x + (Math.sin(phase * 40) > 0 ? 2 : -2), y, { facing, step: false, skin, you });
+    ctx.fillStyle = "rgba(194,65,45,.45)";
+    ctx.fillRect(x + 4, y + 2, TILE - 8, TILE - 4);
+    return;
+  }
+  drawStanding(ctx, x, y, { facing, step, skin, you });
+}
+
+// Arms up, barbell going up and down with the phase.
+function drawLifter(ctx, x, y, skin, you, phase) {
+  const cx = x + TILE / 2;
+  const by = y + TILE - 2;
+  const lift = Math.round(Math.abs(Math.sin(phase * Math.PI * 2)) * 6);
+  drawStanding(ctx, x, y, { facing: "down", step: false, skin, you, armsHidden: true });
+  rect(ctx, cx - 11, by - 30 - lift, 4, 12 + lift, C.orange);
+  rect(ctx, cx + 7, by - 30 - lift, 4, 12 + lift, C.orange);
+  rect(ctx, cx - 16, by - 33 - lift, 32, 3, "#9aa19c");
+  rect(ctx, cx - 18, by - 37 - lift, 5, 11, C.ink);
+  rect(ctx, cx + 13, by - 37 - lift, 5, 11, C.ink);
+}
+
+function drawStanding(ctx, x, y, { facing, step, skin, you, armsHidden }) {
   const cx = x + TILE / 2;
   const by = y + TILE - 2;
   ctx.fillStyle = "rgba(0,0,0,.28)";
@@ -204,8 +242,10 @@ export function drawInmate(ctx, x, y, { facing, step, skin, you }) {
   rect(ctx, cx - 6, by - 10 + (step ? 0 : 1), 5, 9, C.orangeDeep);
   rect(ctx, cx + 1, by - 10 + (step ? 1 : 0), 5, 9, C.orangeDeep);
   rect(ctx, cx - 8, by - 22, 16, 14, C.orange);
-  rect(ctx, cx - 11, by - 21 + swing, 4, 10, C.orange);
-  rect(ctx, cx + 7, by - 21 - swing, 4, 10, C.orange);
+  if (!armsHidden) {
+    rect(ctx, cx - 11, by - 21 + swing, 4, 10, C.orange);
+    rect(ctx, cx + 7, by - 21 - swing, 4, 10, C.orange);
+  }
   rect(ctx, cx - 3, by - 20, 6, 3, C.orangeDeep);
   rect(ctx, cx - 6, by - 32, 12, 11, skin);
   rect(ctx, cx - 6, by - 33, 12, 4, C.ink);

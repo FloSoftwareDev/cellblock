@@ -1,32 +1,20 @@
-import { supabase } from "./api.js";
+import { supabase, rpc, select } from "./api.js";
 import { GAME_NAME } from "./config.js";
-import { rpc, select } from "./api.js";
-import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, effectiveStats } from "./state.js";
+import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, effectiveStats, releaseCost, dailyReadyAt } from "./state.js";
 import { esc, money, timer, clock, act } from "./ui.js";
-import * as map from "./views/map.js";
+import * as world from "./views/map.js";
 import * as yard from "./views/yard.js";
 import * as crimes from "./views/crimes.js";
-import * as gym from "./views/gym.js";
-import * as fight from "./views/fight.js";
-import * as casino from "./views/casino.js";
 import * as commissary from "./views/commissary.js";
+import * as casino from "./views/casino.js";
 import * as gangs from "./views/gangs.js";
 import * as ranks from "./views/ranks.js";
 
-const SECTIONS = {
-  map: { label: "Prison", view: map, icon: "M3 3h18v18H3z M3 9h18 M9 9v12 M15 3v6" },
-  yard: { label: "Yard", view: yard, icon: "M3 21V9l9-6 9 6v12h-6v-7H9v7z" },
-  crimes: { label: "Crimes", view: crimes, icon: "M4 12l5-5 3 3 6-6 2 2-8 8-3-3-3 3z M4 18h16v2H4z" },
-  gym: { label: "Gym", view: gym, icon: "M2 10h3V7h3v10H5v-3H2z M16 7h3v3h3v4h-3v3h-3z M8 11h8v2H8z" },
-  fight: { label: "Fight", view: fight, icon: "M5 3l6 6-2 2 4 4 2-2 6 6-3 3-6-6 2-2-4-4-2 2-6-6z" },
-  commissary: { label: "Commissary", short: "Shop", view: commissary, icon: "M3 4h3l2 10h10l2-7H7 M9 18a2 2 0 1 0 0 .1z M17 18a2 2 0 1 0 0 .1z" },
-  gangs: { label: "Gangs", view: gangs, icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M2 20c0-3 3-6 6-6s6 3 6 6z M12 20c.3-2.2 1.5-4.3 3.5-5.5 3.2-.8 6.5 2 6.5 5.5z" },
-  casino: { label: "Casino", view: casino, icon: "M4 4h16v16H4z M8 8h2v2H8z M14 8h2v2h-2z M11 11h2v2h-2z M8 14h2v2H8z M14 14h2v2h-2z" },
-  ranks: { label: "Rankings", short: "Ranks", view: ranks, icon: "M4 20V10h4v10z M10 20V4h4v16z M16 20v-7h4v7z" },
-};
+// Pop-ups that open over the map, from objects in the world or the buttons on screen.
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks };
 
 const app = document.getElementById("app");
-let section = "map";
+let panel = null; // key of the open panel
 
 // ---------- screens ----------
 
@@ -42,34 +30,79 @@ function renderLogin() {
     supabase.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: location.origin + location.pathname } });
 }
 
-function icon(path) {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-}
-
 function renderShell() {
   app.className = "game";
-  const nav = Object.entries(SECTIONS).map(([key, s]) =>
-    `<button data-section="${key}" aria-current="${key === section ? "page" : "false"}">${icon(s.icon)}<span class="label-long">${s.label}</span><span class="label-short">${s.short ?? s.label}</span></button>`).join("");
   app.innerHTML = `
-    <aside id="card" class="id-card"></aside>
-    <div class="block">
-      <nav class="signs" aria-label="Sections">${nav}</nav>
-      <section id="view" class="view" aria-live="polite"></section>
+    <div id="world" class="world"></div>
+    <header id="hud" class="hud" aria-label="Your inmate"></header>
+    <div class="hud-buttons">
+      <span id="online" class="online"></span>
+      <button class="hud-btn" id="rationBtn" title="Collect your daily ration" hidden>Ration</button>
+      <button class="hud-btn" data-open="yard">Chat</button>
+      <button class="hud-btn" data-open="gangs">Gang</button>
+      <button class="hud-btn" id="signOutBtn">Sign out</button>
     </div>
+    <div id="welcome" class="welcome-tip" hidden>
+      <h4>Welcome to the block</h4>
+      <p>Walk with the arrow keys or WASD, or tap where you want to go. Stand next to something and press <kbd>E</kbd> to use it:
+        train at the gym equipment, take jobs at the hustle board in the cell block, shop at the commissary counter, gamble at the casino tables.
+        Click another inmate to size them up or start a fight.</p>
+      <button class="secondary" id="welcomeClose">Got it</button>
+    </div>
+    <div id="action" class="action" hidden></div>
+    <aside id="panel" class="panel" hidden aria-label="Panel">
+      <button class="panel-close" id="panelClose" aria-label="Close">Back to the block</button>
+      <div id="panelBody" class="view"></div>
+    </aside>
     <dialog id="profile" class="profile" aria-label="Inmate profile"></dialog>`;
-  for (const btn of app.querySelectorAll("[data-section]")) btn.onclick = () => go(btn.dataset.section);
-  // The lockdown panel appears on several screens; its pay button works the same everywhere.
-  document.getElementById("view").addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-release]");
-    if (!btn) return;
-    if (await act(btn, () => rpc("buy_release"))) await go(section);
-  });
-  // Any player name marked data-profile opens their profile.
-  app.addEventListener("click", (e) => {
+
+  for (const btn of app.querySelectorAll("[data-open]")) btn.onclick = () => openPanel(btn.dataset.open);
+  document.getElementById("panelClose").onclick = closePanel;
+  document.getElementById("signOutBtn").onclick = () => supabase.auth.signOut();
+  document.getElementById("welcomeClose").onclick = () => { document.getElementById("welcome").hidden = true; };
+  const ration = document.getElementById("rationBtn");
+  ration.onclick = async () => { await act(ration, () => rpc("claim_daily")); };
+
+  // Pay-to-leave buttons appear in the HUD and inside panels; they all work the same.
+  app.addEventListener("click", async (e) => {
+    const release = e.target.closest("[data-release]");
+    if (release) {
+      if (await act(release, () => rpc("buy_release")) && panel) await renderPanel();
+      return;
+    }
     const link = e.target.closest("[data-profile]");
     if (link) openProfile(link.dataset.profile);
   });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && panel && !document.querySelector("dialog[open]")) closePanel();
+  });
 }
+
+// ---------- panels ----------
+
+async function renderPanel() {
+  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile });
+}
+
+async function openPanel(key) {
+  if (panel) PANELS[panel].leave?.();
+  panel = key;
+  const el = document.getElementById("panel");
+  el.hidden = false;
+  document.getElementById("panelBody").scrollTop = 0;
+  await renderPanel();
+  document.getElementById("panelClose").focus();
+}
+
+function closePanel() {
+  if (!panel) return;
+  PANELS[panel].leave?.();
+  panel = null;
+  document.getElementById("panel").hidden = true;
+  document.getElementById("mapCanvas")?.focus();
+}
+
+// ---------- profile ----------
 
 async function openProfile(id) {
   const dialog = document.getElementById("profile");
@@ -80,11 +113,15 @@ async function openProfile(id) {
     loadItems(),
   ]);
   const stats = effectiveStats(p, items);
+  const mine = effectiveStats(game.me, items);
+  const ratio = (mine.strength + mine.defense + mine.speed) / (stats.strength + stats.defense + stats.speed);
+  const odds = ratio > 1.25 ? "You're stronger" : ratio < 0.8 ? "They're stronger" : "Even fight";
   const gear = [items[p.weapon_id], items[p.armor_id]].filter(Boolean).map((i) => esc(i.name)).join(" and ");
   const away = lockdown(p);
   const sameGang = p.gang_id && p.gang_id === game.me.gang_id;
   const reason = p.id === game.me.id ? "This is you" : sameGang ? "In your gang"
-    : away ? (away.kind === "solitary" ? "In solitary" : "In the infirmary") : "";
+    : away ? (away.kind === "solitary" ? "In solitary" : "In the infirmary")
+    : lockdown(game.me) ? "You're locked up" : game.me.energy < 10 ? "Need 10 energy" : "";
   dialog.innerHTML = `
     <div class="profile-card">
       <div class="mugshot small">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : `<span class="initial">${esc(p.name[0])}</span>`}</div>
@@ -96,11 +133,11 @@ async function openProfile(id) {
           <div><dt>Defense</dt><dd>${stats.defense}</dd></div>
           <div><dt>Speed</dt><dd>${stats.speed}</dd></div>
         </dl>
-        <p class="hint">${gear ? `Carrying ${gear}.` : "No gear."}</p>
+        <p class="hint">${gear ? `Carrying ${gear}.` : "No gear."}${p.id === game.me.id ? "" : ` ${odds}.`}</p>
         <div class="profile-actions">
           <button class="primary" data-attack-profile ${reason ? "disabled" : ""}>Attack</button>
           <button class="secondary" data-close>Close</button>
-          ${reason ? `<small>${reason}</small>` : ""}
+          <small>${reason || "Costs 10 energy. The loser pays 10% of their cash."}</small>
         </div>
       </div>
     </div>`;
@@ -111,70 +148,60 @@ async function openProfile(id) {
       const res = await rpc("attack", { target_id: p.id });
       return { ...res, tone: res.result === "win" ? "good" : res.result === "loss" ? "bad" : "info" };
     });
-    if (r) { dialog.close(); await go(section); }
+    if (!r) return;
+    dialog.close();
+    world.showFight(p.id, r);
   };
   dialog.showModal();
 }
 
-async function go(key) {
-  SECTIONS[section].view.leave?.();
-  section = key;
-  for (const btn of app.querySelectorAll("[data-section]")) {
-    btn.setAttribute("aria-current", btn.dataset.section === key ? "page" : "false");
-  }
-  await SECTIONS[key].view.render(document.getElementById("view"), { go, openProfile });
-}
+// ---------- HUD ----------
 
-function meter(label, value, max, cls, note = "") {
+function bar(label, value, max, cls, note) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return `
-    <div class="meter ${cls}">
-      <div class="meter-label"><span>${label}</span><span>${value} / ${max}</span></div>
-      <div class="meter-track" role="progressbar" aria-label="${label}" aria-valuenow="${value}" aria-valuemax="${max}">
-        <div class="meter-fill" style="width:${pct}%"></div></div>
-      ${note ? `<div class="meter-note">${note}</div>` : ""}
+    <div class="hud-bar ${cls}" title="${label}: ${value} / ${max}${note ? `. ${note}` : ""}">
+      <span class="hud-bar-label">${label}</span>
+      <div class="hud-bar-track" role="progressbar" aria-label="${label}" aria-valuenow="${value}" aria-valuemax="${max}"><div style="width:${pct}%"></div></div>
+      <span class="hud-bar-value">${value}/${max}</span>
     </div>`;
 }
 
-function statCell(label, base, total) {
-  return `<div><dt>${label}</dt><dd>${total}${total > base ? `<span class="bonus">+${total - base}</span>` : ""}</dd></div>`;
-}
+let gangTagCache = {};
 
-async function renderCard(me) {
+async function renderHud(me) {
+  const hud = document.getElementById("hud");
+  if (!hud) return;
   const items = await loadItems();
   const stats = effectiveStats(me, items);
-  const gear = [items[me.weapon_id], items[me.armor_id]].filter(Boolean);
   const lock = lockdown(me);
-  const regen = me.energy < me.max_energy || me.hp < me.max_hp ? nextRegen(me) : null;
-  document.getElementById("card").innerHTML = `
-    <div class="mugshot">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : `<span class="initial">${esc(me.name[0])}</span>`}</div>
-    <div class="id-body">
-      <div class="inmate-no">Inmate ${parseInt(me.id.replace(/-/g, "").slice(0, 8), 16) % 100000}</div>
-      <h2>${esc(me.name)}</h2>
-      ${me.gang_id ? `<p class="card-gang"><span class="gang-tag">${esc((await gangTag(me.gang_id)))}</span></p>` : ""}
-      <p class="status ${lock ? lock.kind : "free"}">${lock
-        ? `${lock.kind === "solitary" ? "In solitary" : "In the infirmary"}, out in ${timer(lock.until)}`
-        : "On the yard"}</p>
-      <div class="cash">${money(me.cash)}</div>
-      ${meter(`Level ${me.level}`, me.xp, me.level * 100, "xp")}
-      ${meter("Energy", me.energy, me.max_energy, "energy", me.energy < me.max_energy ? `+5 in ${timer(regen)}` : "Full")}
-      ${meter("Health", me.hp, me.max_hp, "hp", me.hp < me.max_hp ? `+${Math.floor(me.max_hp / 10)} in ${timer(regen)}` : "Full")}
-      <dl class="stats">
-        ${statCell("Strength", me.strength, stats.strength)}
-        ${statCell("Defense", me.defense, stats.defense)}
-        ${statCell("Speed", me.speed, stats.speed)}
-      </dl>
-      <p class="gear">${gear.length ? `Carrying ${gear.map((i) => esc(i.name)).join(" and ")}` : "No gear yet. Visit the commissary."}</p>
-      <button class="link" id="logoutBtn">Sign out</button>
-    </div>`;
-  document.getElementById("logoutBtn").onclick = () => supabase.auth.signOut();
-}
-
-let gangCache = {};
-
-async function gangTag(id) {
-  gangCache[id] ??= (await select(supabase.from("gangs").select("tag").eq("id", id).single())).tag;
-  return gangCache[id];
+  const regen = nextRegen(me);
+  if (me.gang_id) gangTagCache[me.gang_id] ??= (await select(supabase.from("gangs").select("tag").eq("id", me.gang_id).single())).tag;
+  hud.innerHTML = `
+    <div class="hud-top">
+      <div class="hud-face">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : esc(me.name[0])}</div>
+      <div class="hud-who">
+        <div class="hud-name">${esc(me.name)} ${me.gang_id ? `<span class="gang-tag">${esc(gangTagCache[me.gang_id])}</span>` : ""}</div>
+        <div class="hud-cash">${money(me.cash)}</div>
+      </div>
+    </div>
+    ${bar(`Lv ${me.level}`, me.xp, me.level * 100, "xp")}
+    ${bar("Energy", me.energy, me.max_energy, "energy", me.energy < me.max_energy ? `+5 every 5 minutes` : "")}
+    ${bar("Health", me.hp, me.max_hp, "hp")}
+    <div class="hud-stats">
+      <span title="Strength">STR <b>${stats.strength}</b></span>
+      <span title="Defense">DEF <b>${stats.defense}</b></span>
+      <span title="Speed">SPD <b>${stats.speed}</b></span>
+      ${me.energy < me.max_energy || me.hp < me.max_hp ? `<span class="hud-regen">+ in ${timer(regen)}</span>` : ""}
+    </div>
+    ${lock ? `
+      <div class="hud-lock ${lock.kind}">
+        <span>${lock.kind === "solitary" ? "Solitary" : "Infirmary"} ${timer(lock.until)}</span>
+        <button class="primary" data-release>Pay ${money(releaseCost(me, lock))}</button>
+      </div>` : ""}`;
+  const readyAt = dailyReadyAt(me);
+  document.getElementById("rationBtn").hidden = !!readyAt && new Date(readyAt) > Date.now();
+  world.syncLockdown();
 }
 
 // ---------- timers ----------
@@ -193,7 +220,7 @@ async function tick() {
   if (expired && Date.now() - lastRefresh > 10000) {
     lastRefresh = Date.now();
     await refreshMe();
-    await go(section);
+    if (panel) await renderPanel();
   }
 }
 
@@ -203,13 +230,15 @@ async function start(session) {
   if (!session) return renderLogin();
   renderShell();
   await refreshMe();
-  await go(section);
+  await world.start(document.getElementById("world"), { openPanel, openProfile, panelOpen: () => !!panel });
+  const events = await select(supabase.from("events").select("id").limit(1));
+  document.getElementById("welcome").hidden = events.length > 0;
 }
 
 document.title = GAME_NAME;
-onPlayerChange(renderCard);
+onPlayerChange(renderHud);
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_OUT") game.me = null;
+  if (event === "SIGNED_OUT") { world.stop(); game.me = null; }
   if (event === "INITIAL_SESSION" || event === "SIGNED_OUT" || (event === "SIGNED_IN" && !game.me)) start(session);
 });
 setInterval(() => game.me && tick(), 1000);

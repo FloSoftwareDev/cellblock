@@ -4,14 +4,20 @@
 
 A browser game for the clan: do time, commit crimes, train, gear up, fight other inmates for cash, gamble it away, and run with a gang. Players sign in with Discord.
 
-- **Page:** a static site hosted on GitHub Pages. `app.js` is the shell, and each screen lives in `views/`.
+- **Page:** a static site hosted on GitHub Pages. `app.js` is the shell: the map fills the window, with your stats and buttons floating over it. Pop-ups opened from the map live in `views/`.
 - **Server:** Supabase. Every game action is a database function in `supabase/migrations/`, so players can't change their own cash or stats from the browser.
 
 ## The prison map
 
-The home screen is a top-down map of the prison (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Walk with the arrow keys or WASD, or click or tap where you want to go. Walk into a room (Gym, Commissary, Casino, the yard, the hustle board, the notice board or the gang wall) and press E or Enter to open it. Click another inmate to see their profile or attack them. Solitary and the infirmary lock you inside their rooms.
+The whole game is a top-down prison (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Walk with the arrow keys or WASD, or click or tap where you want to go. Stand next to something and press E (or tap the button that appears) to use it:
 
-Other players' positions travel over Supabase Realtime broadcast and presence, so nothing about movement is stored in the database. New chat messages appear as speech bubbles.
+- **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed, right on the map.
+- **Hustle board** (cell block): crimes. **Commissary counter:** shop and market. **Card tables and slot machines:** the casino. **Notice board** (hall): rankings. **Gang wall** (yard): gangs.
+- **Other inmates:** click one to see their profile and attack. The fight plays out on the map.
+
+Chat, your gang and the daily ration are buttons on screen. Solitary and the infirmary lock you inside their rooms; the pay button on your stats card gets you out early.
+
+Other players' positions and animations travel over Supabase Realtime broadcast and presence, so nothing about movement is stored in the database. New chat messages appear as speech bubbles.
 
 ## Game rules
 

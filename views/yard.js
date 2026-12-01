@@ -1,25 +1,9 @@
 import { supabase, rpc, select } from "../api.js";
-import { game, lockdown, dailyReadyAt } from "../state.js";
-import { esc, money, timer, act, toast, sectionHeader, lockdownPanel } from "../ui.js";
+import { game } from "../state.js";
+import { esc, toast, sectionHeader } from "../ui.js";
 
-const STEPS = [
-  { section: "crimes", title: "Commit a crime", text: "Earn your first cash and xp. Pickpocketing is the safest start." },
-  { section: "gym", title: "Train a stat", text: "Strength, defense and speed decide who wins a fight." },
-  { section: "fight", title: "Pick a fight", text: "Beat another inmate and take 10% of their cash." },
-];
 const MESSAGE_SELECT = "id, body, created_at, player:players(id, name, avatar_url, gang:gangs!players_gang_id_fkey(tag))";
 let channel = null;
-
-function rationCard() {
-  const readyAt = dailyReadyAt(game.me);
-  const ready = !readyAt || new Date(readyAt) <= Date.now();
-  return `
-    <div class="ration ${ready ? "ready" : ""}">
-      <div><strong>Daily ration</strong>
-        <span>${money(250 + 50 * game.me.level)} and +50 energy, once every 20 hours.</span></div>
-      ${ready ? `<button class="primary" data-claim>Collect</button>` : `<span class="ration-wait">Next one in ${timer(readyAt)}</span>`}
-    </div>`;
-}
 
 function messageItem(m) {
   const time = new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -55,25 +39,14 @@ export function leave() {
   channel = null;
 }
 
-export async function render(view, { go }) {
+export async function render(view) {
   leave();
   const [messages, events] = await Promise.all([
     select(supabase.from("messages").select(MESSAGE_SELECT).order("created_at", { ascending: false }).limit(50)),
     select(supabase.from("events").select("text, created_at").order("created_at", { ascending: false }).limit(20)),
   ]);
-  const lock = lockdown(game.me);
   view.innerHTML = `
-    ${sectionHeader("Yard", "Talk to the block and keep track of what's happened to you.")}
-    ${lock ? lockdownPanel(lock) : ""}
-    ${events.length ? "" : `
-      <div class="welcome">
-        <h4>Welcome to the block, ${esc(game.me.name)}</h4>
-        <p>You start with $500 and nothing else. Here's how to get going:</p>
-        <ol class="steps">${STEPS.map((s) => `
-          <li><button class="step" data-go="${s.section}"><strong>${s.title}</strong><span>${s.text}</span></button></li>`).join("")}
-        </ol>
-      </div>`}
-    ${rationCard()}
+    ${sectionHeader("Yard chat", "Talk to the block. Your messages also pop up over your head on the map.")}
     <div class="yard-grid">
       <section class="chat" aria-label="Yard chat">
         <h4>Yard chat</h4>
@@ -96,10 +69,6 @@ export async function render(view, { go }) {
   const list = view.querySelector(".messages");
   scrollToBottom(list);
   subscribe(list);
-
-  for (const btn of view.querySelectorAll("[data-go]")) btn.onclick = () => go(btn.dataset.go);
-  const claim = view.querySelector("[data-claim]");
-  if (claim) claim.onclick = async () => { await act(claim, () => rpc("claim_daily")); await render(view, { go }); };
 
   const form = view.querySelector("#chatForm");
   form.onsubmit = async (e) => {

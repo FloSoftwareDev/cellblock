@@ -35,7 +35,7 @@ export async function render(view) {
   for (const col of b.order) query = query.order(col, { ascending: false });
   const rows = await select(query.limit(25));
   view.innerHTML = `
-    ${sectionHeader("Rankings", "The top 25 on the block.")}
+    ${sectionHeader("Notice board", "The top 25 on the block. Click a name to size them up or start a fight.")}
     <div class="toggle" role="group" aria-label="Ranking">
       ${Object.entries(BOARDS).map(([key, x]) => `<button data-board="${key}" aria-pressed="${key === board}">${x.label}</button>`).join("")}
     </div>

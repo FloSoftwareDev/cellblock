@@ -1,4 +1,4 @@
-// The prison layout: a grid of tiles, solid props, and named zones that open game screens.
+// The prison layout: a grid of tiles, solid props, and the things you can use by walking up to them.
 
 export const W = 40;
 export const H = 26;
@@ -9,7 +9,6 @@ const SOLID_TILES = new Set([T.WALL, T.BARS]);
 
 export const tiles = Array.from({ length: H }, () => Array(W).fill(T.WALL));
 export const props = []; // { kind, x, y, w, h } in tiles; all solid
-export const zones = []; // { id, label, section, x, y, w, h }
 export const rooms = {}; // interior rectangles, for lockdown confinement
 
 function fill(x, y, w, h, kind) {
@@ -25,9 +24,6 @@ function prop(kind, x, y, w = 1, h = 1) {
   props.push({ kind, x, y, w, h });
 }
 
-function zone(id, label, section, x, y, w, h) {
-  zones.push({ id, label, section, x, y, w, h });
-}
 
 // ---------- layout ----------
 
@@ -41,7 +37,6 @@ for (let c = 0; c < 4; c++) {
   tiles[5][x + 1] = T.DOOR;
 }
 room("corridor", 1, 6, 19, 3, T.FLOOR);
-zone("hustle", "Hustle board", "crimes", 8, 6, 4, 1);
 prop("board", 8, 5, 4, 1);
 tiles[5][8] = T.WALL; tiles[5][9] = T.WALL; tiles[5][10] = T.WALL; tiles[5][11] = T.WALL;
 
@@ -54,15 +49,12 @@ prop("hoop", 37, 5, 1, 2);
 prop("bench", 24, 8, 3, 1);
 prop("bench", 31, 8, 3, 1);
 prop("graffiti", 23, 0, 6, 1);
-zone("chat", "Yard chat", "yard", 21, 2, 18, 8);
-zone("gangwall", "Gang wall", "gangs", 22, 1, 8, 1);
 
 // Hallway linking everything.
 room("hall", 1, 12, 38, 2, T.FLOOR);
 fill(9, 9, 2, 3, T.FLOOR); // passage from the cell block corridor down to the hall
 fill(28, 11, 3, 1, T.DOOR); // yard gate onto the hall
 prop("noticeboard", 15, 11, 3, 1);
-zone("notices", "Notice board", "ranks", 15, 12, 3, 1);
 tiles[11][15] = T.WALL; tiles[11][16] = T.WALL; tiles[11][17] = T.WALL;
 
 // Bottom row of rooms, each with a door onto the hall.
@@ -72,13 +64,11 @@ prop("weights", 6, 16, 2, 1);
 prop("bag", 6, 20);
 prop("bench-press", 2, 21, 2, 1);
 tiles[14][4] = T.DOOR;
-zone("gym", "Gym", "gym", 1, 15, 8, 9);
 
 room("commissary", 10, 15, 8, 9, T.SHOP);
 prop("counter", 11, 18, 6, 1);
 prop("shelf", 10, 22, 8, 1);
 tiles[14][13] = T.DOOR;
-zone("commissary", "Commissary", "commissary", 10, 15, 8, 9);
 
 room("casino", 19, 15, 10, 9, T.FELT);
 prop("card-table", 20, 17, 3, 2);
@@ -86,7 +76,6 @@ prop("card-table", 25, 17, 3, 2);
 prop("slots", 20, 22, 2, 1);
 prop("slots", 25, 22, 2, 1);
 tiles[14][23] = T.DOOR;
-zone("casino", "Back-room casino", "casino", 19, 15, 10, 9);
 
 room("infirmary", 30, 15, 5, 9, T.CLINIC);
 prop("bed", 33, 16, 1, 2);
@@ -99,7 +88,21 @@ prop("bunk", 38, 16, 1, 2);
 tiles[14][37] = T.BARS;
 tiles[14][36] = T.DOOR;
 
-// Fight: anywhere you meet another inmate. Spawn in the corridor outside your cell.
+// What each kind of prop does when you stand next to it and press E.
+// "train" happens right on the map; "panel" opens a pop-up over the map.
+const ACTIONS = {
+  "bench-press": { label: "Bench press", verb: "Train strength", kind: "train", stat: "strength" },
+  weights: { label: "Weight rack", verb: "Train defense", kind: "train", stat: "defense" },
+  bag: { label: "Punching bag", verb: "Train speed", kind: "train", stat: "speed" },
+  board: { label: "Hustle board", verb: "Find a job", kind: "panel", panel: "crimes" },
+  counter: { label: "Commissary counter", verb: "Shop", kind: "panel", panel: "commissary" },
+  "card-table": { label: "Card table", verb: "Play", kind: "panel", panel: "casino" },
+  slots: { label: "Slot machine", verb: "Play", kind: "panel", panel: "casino" },
+  noticeboard: { label: "Notice board", verb: "Read rankings", kind: "panel", panel: "ranks" },
+  graffiti: { label: "Gang wall", verb: "Gangs", kind: "panel", panel: "gangs" },
+};
+
+// Spawn in the corridor outside your cell.
 export const SPAWN = { x: 4, y: 7 };
 export const LOCKUP_SPAWN = { solitary: { x: 37, y: 20 }, infirmary: { x: 31, y: 20 } };
 
@@ -120,8 +123,16 @@ export function walkable(x, y, confinedTo) {
   return !confinedTo || inside(rooms[confinedTo], x, y);
 }
 
-export function zoneAt(x, y) {
-  return zones.find((z) => inside(z, x, y)) ?? null;
+// The usable prop next to (x, y), if any: touching it on a side or a corner.
+export function actionAt(x, y) {
+  for (const p of props) {
+    const action = ACTIONS[p.kind];
+    if (!action) continue;
+    const dx = Math.max(p.x - x, 0, x - (p.x + p.w - 1));
+    const dy = Math.max(p.y - y, 0, y - (p.y + p.h - 1));
+    if (Math.max(dx, dy) === 1) return { ...action, prop: p };
+  }
+  return null;
 }
 
 // The closest walkable tile to (x, y), so clicking a wall or a counter walks you up to it.
