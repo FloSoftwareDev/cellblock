@@ -27,12 +27,15 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
 -- naps
+reset role; update players set energy = 100 where name = 'Alice'; set role authenticated;
 do $$ begin
   perform nap();
   assert (select hp from players where id = auth.uid()) = 100, 'a nap restores 25% of max health';
+  assert (select energy from players where id = auth.uid()) = 350, 'a nap restores 25% of max energy';
   raise notice 'PASS nap';
 end $$;
 select pg_temp.expect_error($$select nap()$$, 'not tired yet');
+reset role; update players set energy = 1000 where name = 'Alice'; set role authenticated;
 
 -- digging
 select pg_temp.expect_error($$select dig_tunnel()$$, 'something to dig with');

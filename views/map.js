@@ -13,7 +13,7 @@ const FLOAT_MS = 1400;
 const POSE_MS = { lift: 900, hurt: 1200, fish: 2200 };
 const RARITY_COLORS = ["#cfcbc2", "#8fc79b", "#7fc4ef", "#f2c14e"];
 const GUARD_SIGHT = 3; // tiles: you can't dig with a guard this close
-const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", nap: "+25% health", pick: "5 energy", "pick-guard": "5 energy",
+const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", nap: "+25% health and energy", pick: "5 energy", "pick-guard": "5 energy",
   diner: "+40 energy", odd_job: "10 energy", heist: "30 energy, risky" };
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };

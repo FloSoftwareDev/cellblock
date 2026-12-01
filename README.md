@@ -15,7 +15,7 @@ The whole game is a top-down prison (`views/map.js`, with the layout in `map/wor
 - **Hustle board** (cell block): crimes. **Commissary counter:** shop and market. **Card tables and slot machines:** the casino. **Notice board** (hall): rankings. **Gang wall** (yard): gangs.
 - **Fishing pond** (yard): cast a line with a rod and bait from the commissary. Your catch goes to the **fish tank** in the cell block corridor, where you sell it and see the record board.
 - **Other inmates:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
-- **Cells** (A block on the left, B block on the right): the bunk takes a nap, the loose floor tile is where you dig your tunnel.
+- **Cells** (A block on the left, B block on the right): the bunk takes a nap (+25% health and energy, every 30 minutes), the loose floor tile is where you dig your tunnel.
 - **Guards** patrol both cell block corridors. They catch you digging if they're within 3 tiles, but you can lift their pockets as they pass.
 - **The outside:** finish the tunnel and crawl out. There's a road with a police cruiser, a diner (eat for energy), a warehouse (work shifts), a bank (heist the vault, level 5+), a lake (better fishing) and a delivery truck that sneaks you back in.
 
@@ -35,7 +35,7 @@ Other players' positions and animations travel over Supabase Realtime broadcast 
 - **Casino:** blackjack (3:2, dealer stands on 17, double down on your first two cards), video poker (Jacks or Better, royal flush pays 250×), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
 - **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod and bait luck raise the bite chance and the odds of rare fish. Nine fish across four rarities, each with a random weight; heavier fish are worth more.
 - **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the commissary; a keyring lifted off a guard digs fastest. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 minutes in solitary and the tunnel loses 25%.
-- **Naps:** once every 30 minutes, +25% health.
+- **Naps:** once every 30 minutes, +25% health and +25% energy.
 - **On the run:** you start with 10% heat. Every outside job adds heat, and after each one there's a heat/2 % chance the cops pick you up: 45 minutes in solitary and they take 10% of your cash. Fishing at the lake gets +25 luck. Take the truck back to clear your heat.
 - **Pickpocketing:** 5 energy. Inmates: speed sets your odds (20–85%), you take 1–3% of their cash, never your own gang. Guards: 45% odds, $40–250 and an 8% chance of a keyring. Fail and you go to solitary.
 - **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded.
