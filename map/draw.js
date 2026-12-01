@@ -513,12 +513,12 @@ function shade(hex, amount) {
 
 // An inmate in an orange jumpsuit, seen from above-front.
 // pose "lift" holds a barbell overhead; pose "hurt" shakes and flashes red. `step` swings the legs.
-export function drawInmate(ctx, x, y, { facing, step, skin, you, pose, phase = 0 }) {
+export function drawInmate(ctx, x, y, { facing, step, skin, you, pose, phase = 0, suit = C.orange }) {
   if (pose === "hurt") {
-    drawBody(ctx, x + Math.sin(phase * 60) * 2.5, y, { facing, step: false, skin, you, hurt: true });
+    drawBody(ctx, x + Math.sin(phase * 60) * 2.5, y, { facing, step: false, skin, you, hurt: true, suit });
     return;
   }
-  drawBody(ctx, x, y, { facing, step, skin, you, lift: pose === "lift" ? Math.abs(Math.sin(phase * Math.PI * 2)) : null });
+  drawBody(ctx, x, y, { facing, step, skin, you, suit, lift: pose === "lift" ? Math.abs(Math.sin(phase * Math.PI * 2)) : null });
   if (pose === "fish") drawRod(ctx, x, y, facing, phase);
 }
 
@@ -558,7 +558,7 @@ function drawRod(ctx, x, y, facing, phase) {
   ctx.restore();
 }
 
-function drawBody(ctx, x, y, { facing, step, skin, you, lift, hurt }) {
+function drawBody(ctx, x, y, { facing, step, skin, you, lift, hurt, suit: baseSuit }) {
   const cx = x + TILE / 2;
   const feet = y + TILE - 3;
 
@@ -583,12 +583,12 @@ function drawBody(ctx, x, y, { facing, step, skin, you, lift, hurt }) {
   }
 
   const outline = "rgba(26,34,30,.55)";
-  const suit = hurt ? "#e0553a" : C.orange;
+  const suit = hurt ? "#e0553a" : baseSuit;
   const swing = step ? 1.5 : -1.5;
 
   // legs and shoes
   for (const [lx, off] of [[cx - 5.5, step ? -1 : 0], [cx + 0.5, step ? 0 : -1]]) {
-    fillRR(ctx, lx, feet - 11 + off, 5, 10, 2.5, shade(C.orangeDeep, -10));
+    fillRR(ctx, lx, feet - 11 + off, 5, 10, 2.5, shade(suit, -45));
     fillRR(ctx, lx - 0.5, feet - 3 + off, 6, 3.5, 1.75, "#2b2622");
   }
 
@@ -707,6 +707,15 @@ export function drawBubble(ctx, x, y, text) {
   ctx.textAlign = "center";
   ctx.fillText(shown, cx, top + 16.5, w - 12);
   ctx.restore();
+}
+
+// Jumpsuit color per gang tag, so crews are easy to spot. No gang: the classic orange.
+const GANG_SUITS = ["#3f7fbf", "#6a8f3a", "#8a4fb0", "#c9a227", "#2f8f8a", "#b0465f", "#5a6470", "#d07a2a"];
+export function suitFor(tag) {
+  if (!tag) return C.orange;
+  let h = 0;
+  for (const ch of tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return GANG_SUITS[h % GANG_SUITS.length];
 }
 
 // A stable skin tone per player, from their id.

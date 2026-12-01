@@ -3,7 +3,7 @@ import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
 import { W, H, SPAWN, LOCKUP_SPAWN, walkable, actionAt, findPath, nearestWalkable } from "../map/world.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor } from "../map/draw.js";
+import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
 // How close the camera is: bigger means larger, easier-to-read inmates and objects.
@@ -30,6 +30,7 @@ let hooks = null; // { openPanel, openProfile, panelOpen }
 let canvas = null;
 let dpr = 1;
 let shownAction = "unset";
+let myTag = null;
 
 // ---------- positions ----------
 
@@ -268,7 +269,8 @@ function draw() {
   for (const { id, o, p, you } of people) {
     const s = screen(p);
     const posing = o.pose && o.poseUntil > now ? o.pose : null;
-    drawInmate(ctx, s.x, s.y, { facing: o.facing, step: o.t < 1 && step, skin: skinFor(id), you, pose: posing, phase: (now % 900) / 900 });
+    drawInmate(ctx, s.x, s.y, { facing: o.facing, step: o.t < 1 && step, skin: skinFor(id), you, pose: posing,
+      phase: (now % 900) / 900, suit: suitFor(you ? myTag : o.tag) });
   }
   for (const { o, p, you } of people) {
     const s = screen(p);
@@ -351,6 +353,7 @@ export async function start(container, appHooks) {
   canvas.focus();
 
   const tag = game.me.gang_id ? (await select(supabase.from("gangs").select("tag").eq("id", game.me.gang_id).single())).tag : null;
+  myTag = tag;
   if (canvas) connect(tag);
 }
 
