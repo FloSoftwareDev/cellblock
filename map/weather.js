@@ -1,0 +1,19 @@
+// The weather changes every 3 hours and is the same for everyone. The server runs the same formula
+// (private.weather in migration 0013), and adds the luck bonus to every cast.
+
+export const WEATHER = {
+  sunny: { icon: "☀️", name: "Sunny", luck: 0 },
+  cloudy: { icon: "☁️", name: "Cloudy", luck: 5 },
+  rain: { icon: "🌧️", name: "Rain", luck: 15 },
+  fog: { icon: "🌫️", name: "Fog", luck: 10 },
+  storm: { icon: "⛈️", name: "Storm", luck: 35 },
+};
+
+const SLOT_MS = 3 * 3600 * 1000;
+
+export function weatherAt(ms) {
+  const slot = Math.floor(ms / SLOT_MS);
+  const r = (slot * 7919 + 13) % 100;
+  const kind = r < 40 ? "sunny" : r < 65 ? "cloudy" : r < 85 ? "rain" : r < 95 ? "fog" : "storm";
+  return { kind, ...WEATHER[kind], endsAt: (slot + 1) * SLOT_MS };
+}

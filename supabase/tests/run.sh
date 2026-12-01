@@ -9,7 +9,7 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f mock_supabase.sql
 for migration in ../migrations/*.sql; do
   psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$migration"
 done
-for test in *_test.sql; do
+for test in $(ls *_test.sql | sort -n); do
   psql -v ON_ERROR_STOP=1 -d "$DB" -f "$test"
 done
 dropdb "$DB"

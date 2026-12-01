@@ -9,7 +9,7 @@ const GROUPS = [
   { kind: "medical", title: "Medical", hint: "Restores health. Works even in the infirmary." },
   { kind: "rod", title: "Fishing rods", hint: "One equipped at a time. Better rods get more bites and rarer fish at the yard pond." },
   { kind: "bait", title: "Bait", hint: "One per cast. Your best bait goes on the hook first." },
-  { kind: "tool", title: "Digging tools", hint: "Dig a tunnel from the loose floor tile in any cell. Your best tool is used automatically." },
+  { kind: "tool", title: "Digging tools", hint: "For breaking out of jail: dig from the loose floor tile in your cell. Your best tool is used automatically." },
 ];
 const EQUIPPABLE = new Set(["weapon", "armor", "rod"]);
 const BONUSES = [["strength", "Strength"], ["defense", "Defense"], ["speed", "Speed"], ["energy", "Energy"], ["heal", "Health"], ["luck", "Luck %"]];
@@ -133,8 +133,8 @@ export async function render(view) {
   ]);
   const owned = Object.fromEntries(inventory.map((row) => [row.item_id, row.qty]));
   view.innerHTML = `
-    ${sectionHeader("Commissary", "Buy from the shop, or trade with other inmates on the market.")}
-    <div class="toggle" role="group" aria-label="Commissary section">
+    ${sectionHeader("Store", "Buy from the shop, or trade with other players on the market.")}
+    <div class="toggle" role="group" aria-label="Store section">
       <button data-mode="shop" aria-pressed="${mode === "shop"}">Shop</button>
       <button data-mode="market" aria-pressed="${mode === "market"}">Market</button>
     </div>

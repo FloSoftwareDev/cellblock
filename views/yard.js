@@ -46,15 +46,15 @@ export async function render(view) {
     select(supabase.from("events").select("text, created_at").order("created_at", { ascending: false }).limit(20)),
   ]);
   view.innerHTML = `
-    ${sectionHeader("Yard chat", "Talk to the block. Your messages also pop up over your head on the map.")}
+    ${sectionHeader("City chat", "Talk to everyone. Your messages also pop up over your head on the map.")}
     <div class="yard-grid">
-      <section class="chat" aria-label="Yard chat">
-        <h4>Yard chat</h4>
+      <section class="chat" aria-label="City chat">
+        <h4>City chat</h4>
         <ol class="messages">${messages.length ? messages.reverse().map(messageItem).join("")
           : `<li class="empty">Nobody's talking yet. Say something.</li>`}</ol>
         <form class="chat-form" id="chatForm">
           <label class="visually-hidden" for="chatBody">Message</label>
-          <input id="chatBody" name="body" maxlength="300" autocomplete="off" placeholder="Say something to the block">
+          <input id="chatBody" name="body" maxlength="300" autocomplete="off" placeholder="Say something">
           <button class="primary">Send</button>
         </form>
       </section>

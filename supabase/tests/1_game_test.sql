@@ -63,8 +63,8 @@ set role authenticated;
 
 -- solitary blocks actions
 reset role; update players set solitary_until = now() + interval '3 minutes' where name = 'Alice'; set role authenticated;
-select pg_temp.expect_error($$select commit_crime('pickpocket')$$, 'solitary');
-select pg_temp.expect_error($$select play_dice(10, 50)$$, 'solitary');
+select pg_temp.expect_error($$select commit_crime('pickpocket')$$, 'in jail');
+select pg_temp.expect_error($$select play_dice(10, 50)$$, 'in jail');
 reset role; update players set solitary_until = null where name = 'Alice'; set role authenticated;
 
 -- training

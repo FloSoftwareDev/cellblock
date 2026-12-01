@@ -4,8 +4,8 @@ import { esc, money, act, sectionHeader } from "../ui.js";
 
 function status(p) {
   const lock = lockdown(p);
-  if (lock) return lock.kind === "solitary" ? "In solitary" : "In the infirmary";
-  return p.escaped_at ? "On the run" : "Inside";
+  if (lock) return lock.kind === "solitary" ? "In jail" : "In hospital";
+  return p.heat > 0 ? "Wanted" : "Free";
 }
 
 function playerRow(p) {
@@ -39,14 +39,14 @@ function playerRow(p) {
 export async function render(view) {
   const [players, [settings], log] = await Promise.all([
     select(supabase.from("players")
-      .select("id, name, level, cash, energy, max_energy, hp, max_hp, solitary_until, infirmary_until, escaped_at, is_admin")
+      .select("id, name, level, cash, energy, max_energy, hp, max_hp, solitary_until, infirmary_until, heat, is_admin")
       .order("name")),
     select(supabase.from("settings").select("casino_open, min_bet, max_bet")),
     select(supabase.from("admin_log").select("text, created_at").order("created_at", { ascending: false }).limit(20)),
   ]);
 
   view.innerHTML = `
-    ${sectionHeader("Warden's office", "Admin tools. Every action here is logged.")}
+    ${sectionHeader("Admin", "Admin tools. Every action here is logged.")}
     <form class="sell-form" id="casinoSettings">
       <h4>Casino</h4>
       <div class="sell-fields">
@@ -65,7 +65,7 @@ export async function render(view) {
       </div>
     </form>
     <section class="shelf">
-      <h4>Inmates</h4>
+      <h4>Players</h4>
       <ul class="rows">${players.map(playerRow).join("")}</ul>
     </section>
     <section class="shelf">

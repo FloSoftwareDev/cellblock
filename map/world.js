@@ -1,177 +1,192 @@
-// The map: the prison (A and B block, yard, hall, rooms) and the outside world south of the perimeter wall,
-// as a grid of tiles, solid props, and the things you can use by walking up to them.
+// The map: a city you roam, as a grid of tiles, solid props, and the things you can use by walking up to them.
+// Roads split it into nine blocks. The jail sits in the top-left block, walled off from the street.
 
-export const W = 50;
-export const H = 44;
+export const W = 56;
+export const H = 46;
 
 // Tile kinds. Walls and bars block movement; doors and floors don't.
-export const T = { WALL: 0, FLOOR: 1, CELL: 2, BARS: 3, DOOR: 4, ASPHALT: 5, GRASS: 6, GYM: 7, SHOP: 8, FELT: 9, CLINIC: 10, DARK: 11, ROAD: 12 };
+export const T = { WALL: 0, FLOOR: 1, CELL: 2, BARS: 3, DOOR: 4, ASPHALT: 5, GRASS: 6, GYM: 7, SHOP: 8, FELT: 9, CLINIC: 10, DARK: 11, ROAD: 12, PAVEMENT: 13 };
 const SOLID_TILES = new Set([T.WALL, T.BARS]);
 
 export const tiles = Array.from({ length: H }, () => Array(W).fill(T.WALL));
 export const props = []; // { kind, x, y, w, h } in tiles; all solid
-export const rooms = {}; // named rectangles: lockdown rooms, and the prison and outside regions
+export const rooms = {}; // named rectangles: building interiors, and the regions players are confined to
+export const LABELS = []; // { text, x, y }: names painted on the ground
+export const LAMPS = []; // [x, y]: warm ceiling lights inside buildings
 
 function fill(x, y, w, h, kind) {
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) tiles[j][i] = kind;
-}
-
-function room(id, x, y, w, h, kind) {
-  fill(x, y, w, h, kind);
-  rooms[id] = { x, y, w, h };
 }
 
 function prop(kind, x, y, w = 1, h = 1) {
   props.push({ kind, x, y, w, h });
 }
 
-// ---------- A block: four cells along the top, barred doors onto the corridor ----------
-
-for (let c = 0; c < 4; c++) {
-  const x = 1 + c * 5;
-  room(`cell${c}`, x, 1, 4, 4, T.CELL);
-  prop("bunk", x, 1, 1, 2);
-  prop("toilet", x + 3, 1);
-  prop("loose-tile", x + 3, 4);
-  tiles[5][x] = T.BARS; tiles[5][x + 2] = T.BARS; tiles[5][x + 3] = T.BARS;
-  tiles[5][x + 1] = T.DOOR;
-}
-room("corridor", 1, 6, 19, 3, T.FLOOR);
-prop("tank", 16, 8, 2, 1);
-prop("board", 8, 5, 4, 1);
-tiles[5][8] = T.WALL; tiles[5][9] = T.WALL; tiles[5][10] = T.WALL; tiles[5][11] = T.WALL;
-
-// ---------- yard ----------
-
-room("yard", 21, 1, 18, 10, T.ASPHALT);
-fill(21, 1, 18, 1, T.GRASS);
-fill(21, 10, 18, 1, T.GRASS);
-tiles[7][20] = T.DOOR; tiles[6][20] = T.DOOR;
-prop("hoop", 37, 5, 1, 2);
-prop("bench", 24, 8, 3, 1);
-prop("bench", 31, 8, 3, 1);
-prop("graffiti", 23, 0, 6, 1);
-prop("pond", 22, 3, 5, 4); // the old fire-water reservoir, good for fishing
-
-// ---------- hall ----------
-
-room("hall", 1, 12, 38, 2, T.FLOOR);
-fill(9, 9, 2, 3, T.FLOOR); // passage from the A block corridor down to the hall
-fill(28, 11, 3, 1, T.DOOR); // yard gate onto the hall
-prop("noticeboard", 15, 11, 3, 1);
-tiles[11][15] = T.WALL; tiles[11][16] = T.WALL; tiles[11][17] = T.WALL;
-
-// ---------- rooms off the hall ----------
-
-room("gym", 1, 15, 8, 9, T.GYM);
-prop("bench-press", 2, 17, 2, 1);
-prop("weights", 6, 16, 2, 1);
-prop("bag", 6, 20);
-prop("bench-press", 2, 21, 2, 1);
-tiles[14][4] = T.DOOR;
-
-room("commissary", 10, 15, 8, 9, T.SHOP);
-prop("counter", 11, 18, 6, 1);
-prop("shelf", 10, 22, 8, 1);
-tiles[14][13] = T.DOOR;
-
-room("casino", 19, 15, 10, 9, T.FELT);
-prop("card-table", 20, 17, 3, 2);
-prop("card-table", 25, 17, 3, 2);
-prop("slots", 20, 22, 2, 1);
-prop("slots", 25, 22, 2, 1);
-tiles[14][23] = T.DOOR;
-
-room("infirmary", 30, 15, 5, 9, T.CLINIC);
-prop("bed", 33, 16, 1, 2);
-prop("bed", 33, 19, 1, 2);
-prop("bed", 33, 22, 1, 2);
-tiles[14][31] = T.DOOR;
-
-room("solitary", 36, 15, 3, 9, T.DARK);
-prop("cot", 38, 16, 1, 2);
-tiles[14][37] = T.BARS;
-tiles[14][36] = T.DOOR;
-
-// ---------- B block: a corridor along the east wall with four cells ----------
-
-room("bcorridor", 40, 1, 2, 23, T.FLOOR);
-tiles[5][39] = T.DOOR; // from the yard
-tiles[12][39] = T.DOOR; // from the hall
-for (const y of [1, 6, 11, 16]) {
-  room(`bcell${y}`, 43, y, 6, 4, T.CELL);
-  for (let j = y; j < y + 4; j++) tiles[j][42] = T.BARS;
-  tiles[y + 1][42] = T.DOOR;
-  prop("bunk", 48, y, 1, 2);
-  prop("toilet", 48, y + 3);
-  prop("loose-tile", 45, y + 3);
+function label(text, x, y) {
+  LABELS.push({ text, x, y });
 }
 
-rooms.prison = { x: 1, y: 1, w: 48, h: 23 };
-
-// ---------- outside: south of the perimeter wall ----------
-
-room("outside", 1, 26, 48, 17, T.GRASS);
-fill(1, 29, 48, 2, T.ROAD);
-
-// Buildings get walls all round and a door onto the road side.
-function building(id, x, y, w, h, kind, doorX) {
+// A building: walls all round an interior of w x h tiles, with doors at the given wall tiles.
+function building(id, name, x, y, w, h, kind, doors) {
   fill(x - 1, y - 1, w + 2, h + 2, T.WALL);
   fill(x, y, w, h, kind);
   rooms[id] = { x, y, w, h };
-  tiles[y - 1][doorX] = T.DOOR;
+  for (const [dx, dy] of doors) tiles[dy][dx] = T.DOOR;
+  if (name) label(name, x + w / 2, y + h - 0.6);
+  for (let lx = x + 2; lx < x + w; lx += 6) LAMPS.push([lx + 0.5, y + h / 2]);
 }
 
-building("diner", 3, 33, 9, 7, T.CLINIC, 7);
-prop("diner-counter", 4, 35, 7, 1);
-prop("booth", 4, 38, 2, 1);
-prop("booth", 9, 38, 2, 1);
+// ---------- streets ----------
 
-building("warehouse", 15, 33, 9, 7, T.FLOOR, 19);
-prop("crates", 16, 36, 3, 2);
-prop("crates", 21, 35, 2, 3);
+fill(1, 1, W - 2, H - 2, T.PAVEMENT);
+fill(1, 14, W - 2, 2, T.ROAD);
+fill(1, 30, W - 2, 2, T.ROAD);
+fill(18, 1, 2, H - 2, T.ROAD);
+fill(37, 1, 2, H - 2, T.ROAD);
+rooms.city = { x: 1, y: 1, w: W - 2, h: H - 2 };
 
-building("bank", 27, 33, 8, 7, T.SHOP, 30);
-prop("vault", 29, 37, 4, 2);
-prop("bank-desk", 28, 34, 6, 1);
+// ---------- top left: the jail ----------
 
-prop("lake", 38, 33, 10, 8);
-prop("truck", 44, 27, 3, 1);
+fill(1, 1, 17, 13, T.WALL);
+fill(2, 2, 15, 11, T.FLOOR);
+rooms.solitary = { x: 2, y: 2, w: 15, h: 11 }; // the jail; the column behind it is still called solitary_until
+for (const x of [2, 6, 10, 14]) {
+  fill(x, 2, 3, 4, T.CELL);
+  prop("bunk", x, 2, 1, 2);
+  prop("toilet", x + 2, 2);
+  prop("loose-tile", x + 2, 5);
+  fill(x, 6, 3, 1, T.BARS);
+  tiles[6][x + 1] = T.DOOR;
+}
+for (const x of [5, 9, 13]) fill(x, 2, 1, 5, T.WALL);
+fill(2, 9, 15, 1, T.WALL);
+tiles[9][9] = T.DOOR;
+fill(2, 10, 15, 3, T.ASPHALT);
+prop("bench", 3, 11, 3, 1);
+prop("bench", 12, 11, 3, 1);
+fill(8, 13, 3, 1, T.BARS); // the gate onto the street
+label("JAIL", 9.5, 12.4);
+LAMPS.push([5, 7.5], [12, 7.5]);
+
+// ---------- top middle: police station and bank ----------
+
+building("police", "POLICE", 21, 2, 6, 6, T.CLINIC, [[23, 8]]);
+prop("bank-desk", 21, 3, 5, 1);
+building("bank", "BANK", 30, 2, 6, 8, T.SHOP, [[32, 10]]);
+prop("vault", 31, 2, 4, 2);
+prop("bank-desk", 30, 5, 3, 1);
+
+// ---------- top right: casino ----------
+
+building("casino", "CASINO", 40, 2, 14, 8, T.FELT, [[46, 10], [47, 10]]);
+prop("card-table", 41, 3, 3, 2);
+prop("card-table", 46, 3, 3, 2);
+prop("card-table", 50, 3, 3, 2);
+prop("slots", 41, 7, 2, 1);
+prop("slots", 50, 7, 2, 1);
+
+// ---------- middle left: gym, hospital, apartments ----------
+
+building("gym", "GYM", 2, 17, 7, 6, T.GYM, [[5, 16]]);
+prop("bench-press", 2, 19, 2, 1);
+prop("bench-press", 2, 21, 2, 1);
+prop("weights", 6, 19, 2, 1);
+prop("bag", 7, 21);
+building("infirmary", "HOSPITAL", 11, 17, 6, 6, T.CLINIC, [[13, 16]]); // the column behind it is still called infirmary_until
+prop("bed", 16, 17, 1, 2);
+prop("bed", 16, 20, 1, 2);
+building("apartments", "APARTMENTS", 2, 25, 15, 4, T.CELL, [[9, 29]]);
+for (const x of [2, 5, 13, 16]) prop("bunk", x, 25, 1, 2);
+
+// ---------- center: the park ----------
+
+fill(20, 16, 17, 14, T.GRASS);
+fill(21, 17, 9, 5, T.ASPHALT); // basketball court
+prop("hoop", 29, 18, 1, 2);
+prop("bench", 22, 23, 3, 1);
+prop("bench", 22, 27, 3, 1);
+building("aquarium", "AQUARIUM", 30, 24, 6, 4, T.CLINIC, [[32, 23]]);
+prop("tank", 31, 26, 2, 1);
+prop("tank", 34, 26, 2, 1);
+label("PARK", 26, 26.4);
+
+// ---------- middle right: store, diner, city hall ----------
+
+building("commissary", "STORE", 40, 17, 7, 6, T.SHOP, [[43, 16]]);
+prop("counter", 41, 19, 5, 1);
+prop("shelf", 40, 22, 7, 1);
+building("diner", "DINER", 49, 17, 5, 6, T.CLINIC, [[51, 16]]);
+prop("diner-counter", 49, 19, 5, 1);
+prop("booth", 49, 21, 2, 1);
+prop("booth", 52, 21, 2, 1);
+building("cityhall", "CITY HALL", 40, 25, 14, 4, T.FLOOR, [[46, 29], [47, 29]]);
+prop("noticeboard", 41, 25, 3, 1);
+prop("job-desk", 49, 26, 4, 1);
+
+// ---------- bottom left: workplaces ----------
+
+building("coffee", "COFFEE", 2, 33, 7, 4, T.SHOP, [[5, 32]]);
+prop("coffee-counter", 3, 35, 5, 1);
+building("warehouse", "WAREHOUSE", 11, 33, 6, 4, T.FLOOR, [[13, 32]]);
+prop("crates", 11, 35, 2, 1);
+prop("crates", 15, 34, 2, 2);
+building("garage", "GARAGE", 2, 40, 7, 4, T.ASPHALT, [[5, 39]]);
+prop("car", 3, 41, 3, 2);
+building("office", "OFFICE", 11, 40, 6, 4, T.CLINIC, [[13, 39]]);
+prop("desk", 11, 42, 3, 1);
+prop("desk", 15, 41, 2, 1);
+
+// ---------- bottom middle: the alley ----------
+
+fill(21, 33, 15, 5, T.WALL); // a row of old brick buildings
+fill(20, 38, 17, 7, T.ASPHALT);
+prop("graffiti", 23, 37, 6, 1);
+prop("board", 31, 39, 4, 1);
+prop("bench", 22, 43, 3, 1);
+label("ALLEY", 28, 43.4);
+
+// ---------- bottom right: the lake ----------
+
+fill(39, 32, 16, 13, T.GRASS);
+prop("lake", 41, 34, 12, 8);
+label("LAKE", 47, 43.6);
 
 // What each kind of prop does when you stand next to it and press E.
-// "train", "nap", "dig", "fish", "job" and "return" happen right on the map; "panel" opens a pop-up over it.
+// "train", "nap", "dig", "fish", "city" and "work" happen right on the map; "panel" opens a pop-up over it.
 const ACTIONS = {
   "bench-press": { label: "Bench press", verb: "Train strength", kind: "train", stat: "strength" },
   weights: { label: "Weight rack", verb: "Train defense", kind: "train", stat: "defense" },
   bag: { label: "Punching bag", verb: "Train speed", kind: "train", stat: "speed" },
-  board: { label: "Hustle board", verb: "Find a job", kind: "panel", panel: "crimes" },
-  counter: { label: "Commissary counter", verb: "Shop", kind: "panel", panel: "commissary" },
+  board: { label: "Fixer's board", verb: "Find a crime", kind: "panel", panel: "crimes" },
+  counter: { label: "Store counter", verb: "Shop", kind: "panel", panel: "commissary" },
   "card-table": { label: "Card table", verb: "Play", kind: "panel", panel: "casino" },
   slots: { label: "Slot machine", verb: "Play", kind: "panel", panel: "casino" },
   noticeboard: { label: "Notice board", verb: "Read rankings", kind: "panel", panel: "ranks" },
   graffiti: { label: "Gang wall", verb: "Gangs", kind: "panel", panel: "gangs" },
-  pond: { label: "Fishing pond", verb: "Cast a line", kind: "fish" },
+  "job-desk": { label: "Job desk", verb: "Find a job", kind: "panel", panel: "jobs" },
   tank: { label: "Fish tank", verb: "Your catch", kind: "panel", panel: "fishing" },
-  bunk: { label: "Bunk", verb: "Take a nap", kind: "nap" },
-  "loose-tile": { label: "Loose floor tile", verb: "Dig", kind: "dig" },
-  "diner-counter": { label: "Diner", verb: "Order a meal ($60)", kind: "job", job: "diner" },
-  crates: { label: "Loading dock", verb: "Work a shift", kind: "job", job: "odd_job" },
-  vault: { label: "Bank vault", verb: "Rob the bank", kind: "job", job: "heist" },
   lake: { label: "Lake", verb: "Cast a line", kind: "fish" },
-  truck: { label: "Delivery truck", verb: "Sneak back in", kind: "return" },
+  bunk: { label: "Bed", verb: "Take a nap", kind: "nap" },
+  "loose-tile": { label: "Loose floor tile", verb: "Dig", kind: "dig" },
+  "diner-counter": { label: "Diner", verb: "Order a meal ($60)", kind: "city", job: "diner" },
+  vault: { label: "Bank vault", verb: "Rob the bank", kind: "city", job: "heist" },
+  "coffee-counter": { label: "Coffee shop", verb: "Work a shift", kind: "work", job: "coffee" },
+  crates: { label: "Warehouse", verb: "Work a shift", kind: "work", job: "warehouse" },
+  car: { label: "Garage", verb: "Work a shift", kind: "work", job: "garage" },
+  desk: { label: "Office", verb: "Work a shift", kind: "work", job: "office" },
 };
 
-// Where you start: outside your A block cell; locked up; or climbing out of the tunnel's manhole.
-export const SPAWN = { x: 4, y: 7 };
-export const LOCKUP_SPAWN = { solitary: { x: 37, y: 20 }, infirmary: { x: 31, y: 20 } };
-export const OUTSIDE_SPAWN = { x: 5, y: 27 };
-export const MANHOLE = { x: 4, y: 27 };
+// Where you appear: at home in your apartment; inside jail or hospital while locked up; at the door when let out.
+export const SPAWN = { x: 9, y: 27 };
+export const LOCKUP_SPAWN = { solitary: { x: 3, y: 7 }, infirmary: { x: 12, y: 19 } };
+export const LOCKUP_EXIT = { solitary: { x: 9, y: 15 }, infirmary: { x: 13, y: 15 } };
 
-// Patrol routes (tile waypoints, walked back and forth) for the guards inside and the police car outside.
+// Patrol routes (tile waypoints, walked back and forth): the jail guard and the police cars.
 export const PATROLS = [
-  { kind: "guard", speed: 1.6, points: [[2, 7], [18, 7]] },
-  { kind: "guard", speed: 1.4, points: [[40, 2], [40, 22]] },
-  { kind: "cop", speed: 3, points: [[2, 30], [47, 30]] },
+  { kind: "guard", speed: 1.6, points: [[2, 7], [16, 7]] },
+  { kind: "cop", speed: 3, points: [[1, 14], [54, 14]] },
+  { kind: "cop", speed: 2.6, points: [[38, 1], [38, 44]] },
+  { kind: "cop", speed: 3.2, points: [[54, 31], [1, 31]] },
 ];
 
 // ---------- queries ----------
@@ -185,7 +200,7 @@ function inside(r, x, y) {
   return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
-// Players are always confined to a region: the prison, the outside, or their lockdown room.
+// Players are always confined to a region: the city, or the jail or hospital while locked up.
 export function walkable(x, y, confinedTo) {
   if (x < 0 || y < 0 || x >= W || y >= H || solidGrid[y][x]) return false;
   return !confinedTo || inside(rooms[confinedTo], x, y);

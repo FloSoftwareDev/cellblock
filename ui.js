@@ -57,13 +57,13 @@ export function sectionHeader(title, hint) {
   return `<header class="view-head"><h3>${title}</h3><p class="hint">${hint}</p></header>`;
 }
 
-// Big panel shown in place of actions while the player is in solitary or the infirmary.
+// Big panel shown in place of actions while the player is in jail or hospital.
 // The app wires up the [data-release] button for every screen.
 export function lockdownPanel(lock) {
   const cost = releaseCost(game.me, lock);
   const copy = lock.kind === "solitary"
-    ? { title: "Solitary", text: "The guards caught you. You can't commit crimes, train, fight or gamble until you're let out.", pay: "Bribe a guard" }
-    : { title: "Infirmary", text: "You lost a fight. You can't commit crimes, train, fight or gamble until you're patched up.", pay: "Pay the medic" };
+    ? { title: "Jail", text: "The cops caught you. You can't commit crimes, work, fight or gamble until you're let out. You can still nap, lift a guard's keys, or dig your way out from the loose tile in your cell.", pay: "Post bail" }
+    : { title: "Hospital", text: "You lost a fight. You can't commit crimes, work, fight or gamble until you're patched up.", pay: "Pay the hospital" };
   return `
     <div class="lockdown ${lock.kind}">
       <div class="lockdown-title">${copy.title}</div>

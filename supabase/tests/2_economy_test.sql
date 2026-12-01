@@ -105,7 +105,7 @@ begin
   assert (select cash from players where id = auth.uid()) = before + 250 + 50 * 3, 'ration pays 250 + 50 per level';
   raise notice 'PASS daily ration';
 end $$;
-select pg_temp.expect_error($$select claim_daily()$$, 'next ration is ready in 20 hours');
+select pg_temp.expect_error($$select claim_daily()$$, 'next daily bonus is ready in 20 hours');
 
 -- fights still balance cash with gear on
 reset role; update players set energy = 100, hp = max_hp, infirmary_until = null where true; set role authenticated;

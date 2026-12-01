@@ -2,49 +2,56 @@
 
 **Play:** https://flosoftwaredev.github.io/cellblock/
 
-A browser game for the clan: do time, commit crimes, train, gear up, fight other inmates for cash, gamble it away, and run with a gang. Players sign in with Discord.
+A browser game for the clan: roam the city, work a job, commit crimes, train, gear up, fight other players for cash, gamble it away, and run with a gang. Get caught and you do time in jail. Players sign in with Discord.
 
 - **Page:** a static site hosted on GitHub Pages. `app.js` is the shell: the map fills the window, with your stats and buttons floating over it. Pop-ups opened from the map live in `views/`.
 - **Server:** Supabase. Every game action is a database function in `supabase/migrations/`, so players can't change their own cash or stats from the browser.
 
-## The prison map
+## The city
 
-The whole game is a top-down prison (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Walk with the arrow keys or WASD, or click or tap where you want to go. A minimap in the corner (M toggles it, desktop only by default) shows the guards and other inmates. Stand next to something and press E (or tap the button that appears) to use it:
+The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into nine blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. A minimap in the corner (M toggles it, desktop only by default) shows the police, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
 
-- **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed, right on the map.
-- **Hustle board** (cell block): crimes. **Commissary counter:** shop and market. **Card tables and slot machines:** the casino. **Notice board** (hall): rankings. **Gang wall** (yard): gangs.
-- **Fishing pond** (yard): cast a line with a rod and bait from the commissary. Your catch goes to the **fish tank** in the cell block corridor, where you sell it and see the record board.
-- **Other inmates:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
-- **Cells** (A block on the left, B block on the right): the bunk takes a nap (+25% health and energy, every 30 minutes), the loose floor tile is where you dig your tunnel.
-- **Guards** patrol both cell block corridors. They catch you digging if they're within 3 tiles, but you can lift their pockets as they pass.
-- **The outside:** finish the tunnel and crawl out. There's a road with a police cruiser, a diner (eat for energy), a warehouse (work shifts), a bank (heist the vault, level 5+), a lake (better fishing) and a delivery truck that sneaks you back in.
+- **Apartments:** where you start. The beds take a nap (+25% health and energy, every 30 minutes).
+- **City hall:** the job desk (jobs) and the notice board (rankings). **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
+- **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed.
+- **Store counter:** shop and market. **Casino:** card tables and slot machines. **Diner:** a meal for energy. **Bank:** rob the vault (level 5+).
+- **Alley:** the fixer's board (crimes) and the gang wall (gangs).
+- **Lake:** cast a line with a rod and bait from the store. Your catch goes to the **fish tanks** in the aquarium in the park, where you sell it and see the record board.
+- **Other players:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
+- **Jail** (top left, walled off): while you're locked up you're inside it. Nap on your bunk, lift the guard's pockets as he patrols, or dig from the loose tile in your cell and crawl out through a manhole across the street. The guard stops you digging when he's within 3 tiles.
+- **Hospital:** where you wake up after losing a fight.
+- **Weather** changes every 3 hours, the same for everyone (`map/weather.js` and `private.weather`): rain, fog and storms show over the streets and make fish bite better.
 
-Chat, your gang and the daily ration are buttons on screen. Solitary and the infirmary lock you inside their rooms; the pay button on your stats card gets you out early.
+Chat, your gang and the daily bonus are buttons on screen. The pay button on your stats card posts bail or pays the hospital to get out early.
 
 Other players' positions and animations travel over Supabase Realtime broadcast and presence, so nothing about movement is stored in the database. New chat messages appear as speech bubbles.
+
+In the database, `solitary_until` means "in jail until" and `infirmary_until` "in hospital until"; the column names are from the game's prison days.
 
 ## Game rules
 
 - **Energy and health** refill every 5 minutes: +5 energy, +10% health.
-- **Crimes** cost energy and pay cash and xp. Get caught and you sit in solitary, unable to act.
+- **Crimes** cost energy and pay cash and xp. Get caught and you go to jail, unable to act.
+- **Jobs:** apply at the job desk (coffee shop from level 1, warehouse 3, garage 5, office 8). A shift costs 10 energy, once every 4 hours, and pays $120–320. After 5, 15 and 30 shifts in the same job you're promoted (Worker, Senior, Manager), each paying 40% more. Switching jobs starts you over.
 - **Gym:** 5 energy per session, +1 strength, defense or speed.
-- **Commissary:** weapons and armor add to your fight stats; one of each can be equipped. Food restores energy and medical supplies restore health, even while locked up.
-- **Fights** cost 10 energy. The faster fighter swings first, strength sets damage, defense reduces it and speed helps dodge. The loser hands over 10% of their cash and spends 15 minutes in the infirmary. You can't attack your own gang.
-- **Getting out early:** bribe a guard (solitary) or pay the medic (infirmary) for minutes left × level × $40.
-- **Daily ration:** every 20 hours, $250 + $50 per level and +50 energy.
+- **Store:** weapons and armor add to your fight stats; one of each can be equipped. Food restores energy and medical supplies restore health, even while locked up.
+- **Fights** cost 10 energy. The faster fighter swings first, strength sets damage, defense reduces it and speed helps dodge. The loser hands over 10% of their cash and spends 15 minutes in hospital. You can't attack your own gang.
+- **Getting out early:** post bail (jail) or pay the hospital for minutes left × level × $40.
+- **Daily bonus:** every 20 hours, $250 + $50 per level and +50 energy.
+- **Bank heist:** level 5+, 30 energy. Success (40%, +2% per level above 5, at most 75%) pays $4,000–15,000 and makes you wanted (+30). Failure: 45 minutes in jail and 10% of your cash confiscated.
+- **Wanted:** breaking out of jail sets it to 40 and a heist adds 30. It fades 20 points an hour. While you're wanted, every crime, job, shift, meal or pickpocket has a wanted/2 % chance the police grab you first: 45 minutes in jail and 10% of your cash.
 - **Casino:** blackjack (3:2, dealer stands on 17, double down on your first two cards), video poker (Jacks or Better, royal flush pays 250×), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
-- **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod and bait luck raise the bite chance and the odds of rare fish. Nine fish across four rarities, each with a random weight; heavier fish are worth more.
-- **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the commissary; a keyring lifted off a guard digs fastest. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 minutes in solitary and the tunnel loses 25%.
-- **Naps:** once every 30 minutes, +25% health and +25% energy.
-- **On the run:** you start with 10% heat. Every outside job adds heat, and after each one there's a heat/2 % chance the cops pick you up: 45 minutes in solitary and they take 10% of your cash. Fishing at the lake gets +25 luck. Take the truck back to clear your heat.
-- **Pickpocketing:** 5 energy. Inmates: speed sets your odds (20–85%), you take 1–3% of their cash, never your own gang. Guards: 45% odds, $40–250 and an 8% chance of a keyring. Fail and you go to solitary.
-- **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded.
-- **Yard chat:** live chat for everyone, at most one message every 3 seconds.
+- **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod, bait and weather luck (cloudy +5, fog +10, rain +15, storm +35) raise the bite chance and the odds of rare fish. Nine fish across four rarities, each with a random weight; heavier fish are worth more.
+- **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the store; a keyring lifted off the jail guard digs fastest. Only from your jail cell. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 more minutes inside and the tunnel loses 25%.
+- **Naps:** once every 30 minutes, +25% health and +25% energy, at home or in jail.
+- **Pickpocketing:** 5 energy. Players: speed sets your odds (20–85%), you take 1–3% of their cash, never your own gang; fail and it's 5 minutes in jail. The jail guard: 45% odds, $40–250 and an 8% chance of a keyring; fail and it's 10 more minutes.
+- **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded. Gangs raid parts of town for hourly income.
+- **City chat:** live chat for everyone, at most one message every 3 seconds.
 - **Levels:** each level needs level × 100 xp and adds 5 max energy and 10 max health.
 
 ## Admin panel
 
-Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) can give or take cash from one player or give cash to everyone, release players from solitary or the infirmary, refill energy and health, make or remove admins, and open or close the casino and set its minimum and maximum bet (`public.settings`). Every admin action goes to `admin_log`, which only admins can read. Admins can't remove their own admin rights.
+Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) can give or take cash from one player or give cash to everyone, release players from jail or hospital (and clear their wanted level), refill energy and health, make or remove admins, and open or close the casino and set its minimum and maximum bet (`public.settings`). Every admin action goes to `admin_log`, which only admins can read. Admins can't remove their own admin rights.
 
 ## Discord bot merger
 

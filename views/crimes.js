@@ -10,7 +10,7 @@ export async function render(view) {
   const me = game.me;
   const lock = lockdown(me);
   view.innerHTML = `
-    ${sectionHeader("Hustle board", "Jobs pinned up by the block's fixers. Spend energy for cash and xp; get caught and you sit in solitary.")}
+    ${sectionHeader("Fixer's board", "Crimes pinned up in the alley. Spend energy for cash and xp; get caught and you go to jail.")}
     ${lock ? lockdownPanel(lock) : resultBanner(last)}
     <ul class="rows">${crimes.map((c) => {
       const chance = Math.min(95, Math.round((c.success_chance + (me.level - c.min_level) * 0.01) * 100));
@@ -25,7 +25,7 @@ export async function render(view) {
             <div><dt>Success</dt><dd>${chance}%</dd></div>
             <div><dt>Pays</dt><dd>${money(c.cash_min)}–${money(c.cash_max)}</dd></div>
             <div><dt>Xp</dt><dd>${c.xp}</dd></div>
-            <div><dt>If caught</dt><dd>${c.solitary_minutes} min</dd></div>
+            <div><dt>If caught</dt><dd>${c.solitary_minutes} min in jail</dd></div>
           </dl>`}
         </div>
         <div class="row-action">

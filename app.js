@@ -11,9 +11,11 @@ import * as gangs from "./views/gangs.js";
 import * as ranks from "./views/ranks.js";
 import * as fishing from "./views/fishing.js";
 import * as admin from "./views/admin.js";
+import * as jobs from "./views/jobs.js";
+import { weatherAt } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -25,7 +27,7 @@ function renderLogin() {
   app.innerHTML = `
     <section class="intake">
       <h1>${esc(GAME_NAME)}</h1>
-      <p>Do time with your clan. Run crimes, train, fight for cash and gamble it away.</p>
+      <p>Run the city with your clan. Work, pull crimes, train, fight for cash and gamble it away. Get caught and you do time.</p>
       <button class="primary" id="loginBtn">Sign in with Discord</button>
     </section>`;
   document.getElementById("loginBtn").onclick = () =>
@@ -36,30 +38,30 @@ function renderShell() {
   app.className = "game";
   app.innerHTML = `
     <div id="world" class="world"></div>
-    <header id="hud" class="hud" aria-label="Your inmate"></header>
+    <header id="hud" class="hud" aria-label="Your character"></header>
     <div class="hud-buttons">
       <span id="online" class="online"></span>
-      <button class="hud-btn" id="rationBtn" title="Collect your daily ration" hidden>Ration</button>
+      <span id="weather" class="online" title="Weather changes every 3 hours and adds fishing luck"></span>
+      <button class="hud-btn" id="rationBtn" title="Collect your daily bonus" hidden>Daily</button>
       <button class="hud-btn" data-open="yard">Chat</button>
       <button class="hud-btn" data-open="gangs">Gang</button>
       <button class="hud-btn" data-open="admin" id="adminBtn" hidden>Admin</button>
       <button class="hud-btn" id="signOutBtn">Sign out</button>
     </div>
     <div id="welcome" class="welcome-tip" hidden>
-      <h4>Welcome to the block</h4>
+      <h4>Welcome to the city</h4>
       <p>Walk with the arrow keys or WASD, or tap where you want to go. Stand next to something and press <kbd>E</kbd> to use it:
-        train at the gym equipment, take jobs at the hustle board in the cell block, shop at the commissary counter, gamble at the casino tables,
-        or fish in the yard pond.
-        Dig a tunnel from the loose tile in any cell to escape, but watch out for the guards.
-        Click another inmate to size them up or start a fight. Press <kbd>M</kbd> to show or hide the minimap.</p>
+        get a job at city hall, train at the gym, shop at the store, gamble at the casino, fish at the lake,
+        or find a crime on the fixer's board in the alley. Get caught and you go to jail, where you can wait it out, post bail or dig your way out.
+        Click another player to size them up or start a fight. Press <kbd>M</kbd> to show or hide the minimap.</p>
       <button class="secondary" id="welcomeClose">Got it</button>
     </div>
     <div id="action" class="action" hidden></div>
     <aside id="panel" class="panel" hidden aria-label="Panel">
-      <button class="panel-close" id="panelClose" aria-label="Close">Back to the block</button>
+      <button class="panel-close" id="panelClose" aria-label="Close">Back to the city</button>
       <div id="panelBody" class="view"></div>
     </aside>
-    <dialog id="profile" class="profile" aria-label="Inmate profile"></dialog>`;
+    <dialog id="profile" class="profile" aria-label="Player profile"></dialog>`;
 
   for (const btn of app.querySelectorAll("[data-open]")) btn.onclick = () => openPanel(btn.dataset.open);
   document.getElementById("panelClose").onclick = closePanel;
@@ -125,7 +127,7 @@ async function openProfile(id) {
   const away = lockdown(p);
   const sameGang = p.gang_id && p.gang_id === game.me.gang_id;
   const reason = p.id === game.me.id ? "This is you" : sameGang ? "In your gang"
-    : away ? (away.kind === "solitary" ? "In solitary" : "In the infirmary")
+    : away ? (away.kind === "solitary" ? "In jail" : "In hospital")
     : lockdown(game.me) ? "You're locked up" : game.me.energy < 10 ? "Need 10 energy" : "";
   dialog.innerHTML = `
     <div class="profile-card">
@@ -183,6 +185,19 @@ function bar(label, value, max, cls, note) {
 
 let gangTagCache = {};
 
+// Wanted level: heat fades one point every 3 minutes (private.heat in migration 0013).
+function wanted(me) {
+  if (!me.heat_at) return me.heat;
+  return Math.max(0, me.heat - Math.floor((Date.now() - new Date(me.heat_at)) / 180000));
+}
+
+function renderWeather() {
+  const el = document.getElementById("weather");
+  if (!el) return;
+  const w = weatherAt(Date.now());
+  el.textContent = `${w.icon} ${w.name}${w.luck ? ` · +${w.luck}% fishing luck` : ""}`;
+}
+
 async function renderHud(me) {
   const hud = document.getElementById("hud");
   if (!hud) return;
@@ -208,17 +223,17 @@ async function renderHud(me) {
       <span title="Speed">SPD <b>${stats.speed}</b></span>
       ${me.energy < me.max_energy || me.hp < me.max_hp ? `<span class="hud-regen">+ in ${timer(regen)}</span>` : ""}
     </div>
-    ${me.escaped_at ? `
+    ${wanted(me) > 0 ? `
       <div class="hud-run">
-        <span>On the run</span>
-        <div class="hud-bar-track" title="Heat: the chance the police pick you up"><div style="width:${me.heat}%"></div></div>
-        <span>Heat ${me.heat}%</span>
-      </div>` : me.tunnel > 0 ? `
+        <span>Wanted</span>
+        <div class="hud-bar-track" title="Half of this is the chance the police grab you on your next crime, job or shift. It fades over time."><div style="width:${wanted(me)}%"></div></div>
+        <span>${wanted(me)}%</span>
+      </div>` : lock?.kind === "solitary" && me.tunnel > 0 ? `
       <div class="hud-tunnel"><span>Tunnel</span>
         <div class="hud-bar-track"><div style="width:${me.tunnel}%"></div></div><span>${me.tunnel}%</span></div>` : ""}
     ${lock ? `
       <div class="hud-lock ${lock.kind}">
-        <span>${lock.kind === "solitary" ? "Solitary" : "Infirmary"} ${timer(lock.until)}</span>
+        <span>${lock.kind === "solitary" ? "Jail" : "Hospital"} ${timer(lock.until)}</span>
         <button class="primary" data-release>Pay ${money(releaseCost(me, lock))}</button>
       </div>` : ""}`;
   const readyAt = dailyReadyAt(me);
@@ -253,6 +268,7 @@ async function start(session) {
   if (!session) return renderLogin();
   renderShell();
   await refreshMe();
+  renderWeather();
   await world.start(document.getElementById("world"), { openPanel, openProfile, panelOpen: () => !!panel });
   const events = await select(supabase.from("events").select("id").limit(1));
   document.getElementById("welcome").hidden = events.length > 0;
@@ -265,3 +281,4 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (event === "INITIAL_SESSION" || event === "SIGNED_OUT" || (event === "SIGNED_IN" && !game.me)) start(session);
 });
 setInterval(() => game.me && tick(), 1000);
+setInterval(renderWeather, 30000);

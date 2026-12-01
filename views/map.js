@@ -1,8 +1,9 @@
-// The game world: a full-window prison you walk around. Everything happens here; choices open pop-ups over it.
+// The game world: a full-window city you walk around. Everything happens here; choices open pop-ups over it.
 import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
-import { W, H, rooms, SPAWN, LOCKUP_SPAWN, OUTSIDE_SPAWN, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
+import { W, H, rooms, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
+import { weatherAt } from "../map/weather.js";
 import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCop } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
@@ -14,7 +15,7 @@ const POSE_MS = { lift: 900, hurt: 1200, fish: 2200 };
 const RARITY_COLORS = ["#cfcbc2", "#8fc79b", "#7fc4ef", "#f2c14e"];
 const GUARD_SIGHT = 3; // tiles: you can't dig with a guard this close
 const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", nap: "+25% health and energy", pick: "5 energy", "pick-guard": "5 energy",
-  diner: "+40 energy", odd_job: "10 energy", heist: "30 energy, risky" };
+  diner: "+40 energy", heist: "30 energy, risky", work: "10 energy" };
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
@@ -42,13 +43,14 @@ function at(p) {
   return { x: p.fromX + (p.x - p.fromX) * Math.min(1, p.t), y: p.fromY + (p.y - p.fromY) * Math.min(1, p.t) };
 }
 
-// Where the player is allowed to be: their lockdown room, the outside (while escaped), or the prison.
+// Where the player is allowed to be: the jail or hospital while locked up, otherwise the city.
 function regionFor(player) {
-  return lockdown(player)?.kind ?? (player.escaped_at ? "outside" : "prison");
+  return lockdown(player)?.kind ?? "city";
 }
 
-function placeMe(confinedTo) {
-  const spawn = LOCKUP_SPAWN[confinedTo] ?? (confinedTo === "outside" ? OUTSIDE_SPAWN : SPAWN);
+// Locked up: inside. Let out: at the door of wherever you were. Otherwise: at home.
+function placeMe(confinedTo, from) {
+  const spawn = LOCKUP_SPAWN[confinedTo] ?? LOCKUP_EXIT[from] ?? SPAWN;
   me = { x: spawn.x, y: spawn.y, fromX: spawn.x, fromY: spawn.y, t: 1, facing: "down", path: [], confinedTo };
 }
 
@@ -70,12 +72,12 @@ function nextStep() {
   if (held) stepTo(me.x + held[0], me.y + held[1], held[2]);
 }
 
-// Keeps the player inside solitary or the infirmary while locked up, and lets them out after.
+// Keeps the player inside the jail or hospital while locked up, and lets them out after.
 export function syncLockdown() {
   if (!me) return;
   const confinedTo = regionFor(game.me);
   if (me.confinedTo !== confinedTo) {
-    placeMe(confinedTo);
+    placeMe(confinedTo, me.confinedTo);
     lastSent = "";
     send();
   }
@@ -158,6 +160,11 @@ function guards(now) {
   return PATROLS.filter((pt) => pt.kind === "guard").map((pt) => patrolPosition(pt, now));
 }
 
+function inJail(p) {
+  const r = rooms.solitary;
+  return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+}
+
 function distance(a, b) {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
@@ -203,22 +210,36 @@ function dig() {
   });
 }
 
-function outsideJob(job) {
-  return perform(job === "odd_job" ? "lift" : null, async () => {
-    const r = await rpc("outside_job", { job });
-    if (r.caught) {
-      await transition("Sirens. A patrol car pulls up...", async () => {});
-      toast(r.message, "bad");
-      return;
-    }
+function arrested(message) {
+  return transition("Sirens. A patrol car pulls up...", async () => { toast(message, "bad"); });
+}
+
+function cityJob(job) {
+  return perform(null, async () => {
+    const r = await rpc("city_job", { job });
+    if (r.caught) return arrested(r.message);
     toast(r.message, "good");
-    float(game.me.id, "Heat " + r.heat + "%", r.heat > 50 ? "#f0a090" : "#cfcbc2");
+    if (r.heat) float(game.me.id, "Wanted!", "#f0a090");
+  });
+}
+
+function workShift(job) {
+  if (game.me.job_id !== job) {
+    toast("You don't work here. Get a job at the job desk in city hall.", "bad");
+    return;
+  }
+  return perform("lift", async () => {
+    const r = await rpc("work_shift");
+    if (r.caught) return arrested(r.message);
+    toast(r.message, "good");
+    float(game.me.id, "+$" + r.pay, "#8fc79b");
   });
 }
 
 function pickpocket(targetId) {
   return perform(null, async () => {
     const r = targetId === "guard" ? await rpc("pickpocket_guard") : await rpc("pickpocket", { target_id: targetId });
+    if (r.caught) return arrested(r.message);
     if (r.success) float(game.me.id, r.keys ? "+$" + r.cash + " and keys!" : "+$" + r.cash, "#8fc79b");
     else toast(r.message, "bad");
   });
@@ -231,8 +252,8 @@ function useAction(action) {
   if (action.kind === "nap") return perform(null, async () => { toast((await rpc("nap")).message, "good"); });
   if (action.kind === "dig") return dig();
   if (action.kind === "escape") return transition("Crawling through the tunnel...", async () => { toast((await rpc("escape_prison")).message, "good"); });
-  if (action.kind === "return") return transition("Hiding in the back of the supply truck...", async () => { toast((await rpc("return_to_prison")).message, "good"); });
-  if (action.kind === "job") return outsideJob(action.job);
+  if (action.kind === "city") return cityJob(action.job);
+  if (action.kind === "work") return workShift(action.job);
   if (action.kind === "pick" || action.kind === "pick-guard") return pickpocket(action.target);
   hooks.openPanel(action.panel);
 }
@@ -242,7 +263,7 @@ function currentAction() {
   const action = actionAt(me.x, me.y);
   if (action?.kind === "dig" && game.me.tunnel >= 100) return { ...action, verb: "Crawl through the tunnel", kind: "escape" };
   if (action) return action;
-  if (me.confinedTo === "prison" && guards(Date.now()).some((g) => distance(g, me) <= 1)) {
+  if (me.confinedTo === "solitary" && guards(Date.now()).some((g) => distance(g, me) <= 1)) {
     return { label: "Guard", verb: "Pickpocket", kind: "pick-guard", target: "guard" };
   }
   for (const [id, o] of others) {
@@ -288,7 +309,7 @@ function moveOther(id, x, y, facing) {
 }
 
 function connect(tag) {
-  const ch = supabase.channel("prison-map", { config: { presence: { key: game.me.id }, broadcast: { self: false } } });
+  const ch = supabase.channel("city-map", { config: { presence: { key: game.me.id }, broadcast: { self: false } } });
   channel = ch;
   ch
     .on("broadcast", { event: "move" }, ({ payload }) => moveOther(payload.id, payload.x, payload.y, payload.facing))
@@ -305,7 +326,7 @@ function connect(tag) {
         others.set(id, { name: m.name, tag: m.tag, x: m.x, y: m.y, fromX: m.x, fromY: m.y, t: 1, facing: "down", path: [] });
       }
       const el = document.getElementById("online");
-      if (el) el.textContent = `${others.size + 1} on the block`;
+      if (el) el.textContent = `${others.size + 1} online`;
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, ({ new: msg }) => {
       const p = personById(msg.player_id);
@@ -350,10 +371,10 @@ function draw() {
   ctx.fillRect(0, 0, cam.vw, cam.vh);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  // Snap to whole device pixels so the pre-rendered prison stays crisp while the camera moves.
+  // Snap to whole device pixels so the pre-rendered city stays crisp while the camera moves.
   const ox = Math.round(cam.x * dpr * z) / (dpr * z);
   const oy = Math.round(cam.y * dpr * z) / (dpr * z);
-  // Copy only the part of the prison that's on screen.
+  // Copy only the part of the city that's on screen.
   const sx = Math.max(0, ox);
   const sy = Math.max(0, oy);
   const sw = Math.min(W * TILE - sx, cam.vw - (sx - ox));
@@ -378,7 +399,7 @@ function draw() {
     const s = screen(p);
     const posing = o.pose && o.poseUntil > now ? o.pose : null;
     drawInmate(ctx, s.x, s.y, { facing: o.facing, step: o.t < 1 && step, skin: skinFor(id), you, pose: posing,
-      phase: (now % 900) / 900, suit: suitFor(you ? myTag : o.tag) });
+      phase: (now % 900) / 900, suit: suitFor(you ? myTag : o.tag, inJail(p)) });
   }
   for (const { o, p, you } of people) {
     const s = screen(p);
@@ -391,13 +412,51 @@ function draw() {
     if (who) { const s = screen(at(who)); drawFloat(ctx, s.x, s.y, f.text, f.color, (now - f.start) / FLOAT_MS); }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (me.confinedTo === "city") drawWeather(ctx, now);
   ctx.drawImage(vignette, 0, 0);
   if (minimapOn) drawMinimap(ctx, now);
 }
 
-// A small overview of the area you're in (the prison or the outside), bottom right, with everyone on it.
+// Rain, fog and storms over the streets (not inside the jail or hospital).
+function drawWeather(ctx, now) {
+  const { kind } = weatherAt(now);
+  const w = canvas.width;
+  const h = canvas.height;
+  if (kind === "sunny") return;
+  const shade = { cloudy: 0.1, rain: 0.18, fog: 0, storm: 0.28 }[kind];
+  if (shade) { ctx.fillStyle = `rgba(20,30,40,${shade})`; ctx.fillRect(0, 0, w, h); }
+  if (kind === "fog") {
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.15, w / 2, h / 2, Math.max(w, h) * 0.6);
+    g.addColorStop(0, "rgba(215,222,222,.08)");
+    g.addColorStop(1, "rgba(215,222,222,.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  if (kind === "rain" || kind === "storm") {
+    const drops = kind === "storm" ? 260 : 150;
+    const len = 14 * dpr;
+    ctx.strokeStyle = "rgba(190,210,230,.45)";
+    ctx.lineWidth = 1.2 * dpr;
+    ctx.beginPath();
+    for (let i = 0; i < drops; i++) {
+      const speed = 0.9 + ((i * 37) % 10) / 20;
+      const x = (((i * 9301 + 49297) % 233280) / 233280 * w + now * 0.05 * dpr) % w;
+      const y = (((i * 4096 + 150889) % 714025) / 714025 * h + now * speed * dpr) % h;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - len * 0.25, y + len);
+    }
+    ctx.stroke();
+  }
+  if (kind === "storm" && now % 9000 < 140) {
+    ctx.fillStyle = "rgba(235,240,255,.35)";
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+// A small overview of the area you're in (the city, or the jail or hospital), bottom right, with everyone on it.
 function drawMinimap(ctx, now) {
-  const area = rooms[me.confinedTo === "outside" ? "outside" : "prison"];
+  const area = rooms[me.confinedTo];
   const width = 220 * dpr;
   const scale = width / (area.w * TILE);
   const height = area.h * TILE * scale;

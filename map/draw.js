@@ -1,6 +1,6 @@
-// Draws the prison and the inmates in a smooth, illustrated style: rounded shapes, gradients and soft shadows.
-// The static prison is rendered once at the screen's pixel density so it stays sharp on high-DPI displays.
-import { T, tiles, props, W, H } from "./world.js";
+// Draws the city and its people in a smooth, illustrated style: rounded shapes, gradients and soft shadows.
+// The static city is rendered once at the screen's pixel density so it stays sharp on high-DPI displays.
+import { T, tiles, props, W, H, LABELS, LAMPS, LOCKUP_EXIT } from "./world.js";
 
 export const TILE = 32;
 
@@ -15,6 +15,7 @@ const FLOORS = {
   [T.GRASS]: ["#5a7a47", "#4f6d3f"], [T.GYM]: ["#33373a", "#2d3134"], [T.SHOP]: ["#b7ae96", "#aaa189"],
   [T.FELT]: ["#43362e", "#3a2f28"], [T.CLINIC]: ["#ecebe6", "#e2e1db"], [T.DARK]: ["#262b28", "#202523"],
   [T.DOOR]: ["#8a7154", "#7a6349"], [T.BARS]: ["#8b938e", "#80887f"], [T.ROAD]: ["#3a3e3c", "#323634"],
+  [T.PAVEMENT]: ["#aeb0a9", "#a3a59e"],
 };
 
 // ---------- small drawing helpers ----------
@@ -72,7 +73,7 @@ function drawFloor(ctx, kind, x, y) {
   ctx.globalAlpha = 1;
   const seed = y * W + x;
 
-  if (kind === T.FLOOR || kind === T.CELL || kind === T.BARS) {
+  if (kind === T.FLOOR || kind === T.CELL || kind === T.BARS || kind === T.PAVEMENT) {
     // polished concrete: faint speckles and soft seams every two tiles
     ctx.fillStyle = "rgba(255,255,255,.05)";
     for (let i = 0; i < 5; i++) ctx.fillRect(px + noise(seed + i) * TILE, py + noise(seed + i + 50) * TILE, 1.5, 1.5);
@@ -189,18 +190,19 @@ function drawBars(ctx) {
   }
 }
 
+// The basketball court in the park, with the hoop on its right end.
 function drawCourt(ctx) {
   ctx.save();
   ctx.strokeStyle = "rgba(230,226,216,.55)";
   ctx.lineWidth = 2.5;
   ctx.lineJoin = "round";
-  rr(ctx, 29 * TILE, 2.5 * TILE, 8.5 * TILE, 5 * TILE, 6);
+  rr(ctx, 21.3 * TILE, 17.3 * TILE, 8.4 * TILE, 4.4 * TILE, 6);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(37.5 * TILE, 5 * TILE, 2.2 * TILE, Math.PI / 2, Math.PI * 1.5);
+  ctx.arc(29.7 * TILE, 19.5 * TILE, 2.1 * TILE, Math.PI / 2, Math.PI * 1.5);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(29 * TILE, 5 * TILE, 1.1 * TILE, -Math.PI / 2, Math.PI / 2);
+  ctx.arc(21.3 * TILE, 19.5 * TILE, 1.1 * TILE, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -350,41 +352,6 @@ const PROP = {
     for (let i = 0; i < 3; i++) fillRR(ctx, x + 9 + i * 17, y + 8, 12, 11, 2, vgrad(ctx, y + 8, y + 19, "#fbf9f4", "#d6d2c8"));
     fillRR(ctx, x + 8, y + 23, w - 16, 3, 1.5, "#f2c14e");
   },
-  pond(ctx, x, y, w, h) {
-    // stone rim
-    dropShadow(ctx, x - 2, y - 2, w + 4, h + 4, 18);
-    fillRR(ctx, x - 3, y - 3, w + 6, h + 6, 20, vgrad(ctx, y - 3, y + h + 3, "#9aa29b", "#6f7771"));
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
-      ctx.fillStyle = i % 2 ? "rgba(0,0,0,.12)" : "rgba(255,255,255,.08)";
-      ctx.beginPath();
-      ctx.ellipse(x + w / 2 + Math.cos(a) * (w / 2 + 0.5), y + h / 2 + Math.sin(a) * (h / 2 + 0.5), 5, 3.5, a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // deep water fading to the shallows
-    const water = ctx.createRadialGradient(x + w / 2, y + h / 2, 4, x + w / 2, y + h / 2, Math.max(w, h) / 1.6);
-    water.addColorStop(0, "#1d4f5c");
-    water.addColorStop(0.7, "#2f6f7a");
-    water.addColorStop(1, "#4b8a89");
-    fillRR(ctx, x + 3, y + 3, w - 6, h - 6, 16, water);
-    // ripples and lily pads
-    ctx.strokeStyle = "rgba(220,240,240,.28)";
-    ctx.lineWidth = 1.2;
-    for (const [rx, ry, rw] of [[0.3, 0.35, 18], [0.65, 0.6, 24], [0.45, 0.78, 12]]) {
-      ctx.beginPath();
-      ctx.ellipse(x + w * rx, y + h * ry, rw, rw * 0.35, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    for (const [lx, ly] of [[0.18, 0.7], [0.8, 0.25], [0.72, 0.82]]) {
-      ctx.fillStyle = "#4f7a3c";
-      ctx.beginPath();
-      ctx.arc(x + w * lx, y + h * ly, 6, 0.4, Math.PI * 2);
-      ctx.lineTo(x + w * lx, y + h * ly);
-      ctx.fill();
-    }
-    ctx.fillStyle = "rgba(255,255,255,.18)";
-    fillRR(ctx, x + 10, y + 8, w * 0.35, 3, 1.5, ctx.fillStyle);
-  },
   tank(ctx, x, y, w) {
     dropShadow(ctx, x + 2, y + 4, w - 4, 26, 4);
     fillRR(ctx, x + 2, y + 22, w - 4, 8, 2, "#3b3029");
@@ -512,15 +479,6 @@ const PROP = {
     ctx.fillStyle = "rgba(0,0,0,.2)";
     for (let i = 1; i < 6; i++) ctx.fillRect(x - 6 + i * 11.5, y + h * 0.42, 1, 14);
   },
-  truck(ctx, x, y, w, h) {
-    dropShadow(ctx, x, y + 2, w, h + 2, 6);
-    fillRR(ctx, x, y + 2, w - 26, h + 2, 4, vgrad(ctx, y, y + h, "#e9e5db", "#bcb7aa"));
-    fillRR(ctx, x + w - 28, y + 6, 28, h - 6, 6, vgrad(ctx, y, y + h, "#3f7fbf", "#2b5c8f"));
-    fillRR(ctx, x + w - 12, y + 9, 8, h - 14, 2, "#a8d5ef");
-    ctx.font = "800 11px Archivo, system-ui, sans-serif";
-    ctx.fillStyle = "#3f7fbf";
-    ctx.fillText("PRISON SUPPLY", x + 8, y + h / 2 + 6);
-  },
   bed(ctx, x, y, w, h) {
     dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 5);
     fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 5, vgrad(ctx, y, y + h, "#c3cbc7", "#9ea7a3"));
@@ -528,14 +486,40 @@ const PROP = {
     fillRR(ctx, x + 6, y + 7, w - 12, 9, 4, "#dbe7ee");
     fillRR(ctx, x + 4, y + 26, w - 8, h - 31, 3, "#9fbdd0");
   },
+  "job-desk"(ctx, x, y, w) {
+    PROP["bank-desk"](ctx, x, y, w);
+    fillRR(ctx, x + w / 2 - 34, y - 6, 68, 14, 3, "#e8661f");
+    ctx.font = "800 10px Archivo, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff";
+    ctx.fillText("JOBS", x + w / 2, y + 4);
+    ctx.textAlign = "start";
+  },
+  "coffee-counter"(ctx, x, y, w) {
+    dropShadow(ctx, x, y + 4, w, 22, 6);
+    fillRR(ctx, x, y + 4, w, 22, 6, vgrad(ctx, y + 4, y + 26, "#7a5236", "#553823"));
+    fillRR(ctx, x, y + 4, w, 7, 6, "#e9e5db");
+    // espresso machine and cups
+    fillRR(ctx, x + 10, y - 4, 26, 16, 3, vgrad(ctx, y - 4, y + 12, "#c7ccc9", "#7a827e"));
+    for (let i = 0; i < 4; i++) fillRR(ctx, x + 50 + i * 16, y + 5, 8, 6, 2, "#fbf8ee");
+  },
+  car(ctx, x, y, w, h) {
+    dropShadow(ctx, x + 4, y + 6, w - 8, h - 10, 12);
+    fillRR(ctx, x + 4, y + 6, w - 8, h - 10, 12, vgrad(ctx, y, y + h, "#d0533f", "#8f2c20"));
+    fillRR(ctx, x + 22, y + 12, w - 44, h - 22, 8, vgrad(ctx, y, y + h, "#a8d5ef", "#5f8fae"));
+    for (const [wx, wy] of [[x + 12, y + 4], [x + w - 22, y + 4], [x + 12, y + h - 10], [x + w - 22, y + h - 10]]) fillRR(ctx, wx, wy, 10, 6, 2, "#1e2321");
+  },
+  desk(ctx, x, y, w) {
+    dropShadow(ctx, x + 2, y + 6, w - 4, 20, 3);
+    fillRR(ctx, x + 2, y + 6, w - 4, 20, 3, vgrad(ctx, y + 6, y + 26, "#c9b18c", "#9c845f"));
+    for (let i = 0; i < Math.max(1, Math.floor(w / TILE)); i++) {
+      fillRR(ctx, x + 8 + i * TILE, y + 2, 18, 12, 2, "#2b3330");
+      fillRR(ctx, x + 10 + i * TILE, y + 4, 14, 8, 1, "#7fc4ef");
+    }
+  },
 };
 
-// Warm pools of light from ceiling lamps, added on top of the finished floor.
-const LAMPS = [
-  [5, 7], [14, 7], [10, 13], [22, 13], [34, 13], [4, 18], [4, 22], [14, 20], [23, 18], [23, 22], [32, 19], [37, 19],
-  [41, 4], [41, 12], [41, 20], [46, 3], [46, 8], [46, 13], [46, 18], [7, 36], [19, 36], [31, 36],
-];
-
+// Warm pools of light from ceiling lamps (positions from the world), added on top of the finished floor.
 function drawLights(ctx) {
   ctx.save();
   ctx.globalCompositeOperation = "soft-light";
@@ -549,60 +533,46 @@ function drawLights(ctx) {
   ctx.restore();
 }
 
-// Room names stencilled on the floor, centered on these tile positions.
-const ROOM_LABELS = [
-  { text: "CELL BLOCK", x: 15.5, y: 8.4, color: C.ink },
-  { text: "YARD", x: 26, y: 6.4, color: C.concrete },
-  { text: "HALL", x: 6, y: 13.5, color: C.ink },
-  { text: "GYM", x: 5, y: 23.3, color: C.concrete },
-  { text: "COMMISSARY", x: 14, y: 16.2, color: C.ink },
-  { text: "CASINO", x: 24, y: 20.8, color: C.concrete },
-  { text: "INFIRMARY", x: 31.5, y: 23.3, color: C.ink, size: 14 },
-  { text: "SOLITARY", x: 37.5, y: 23.3, color: C.concrete, size: 12 },
-  { text: "B", x: 41, y: 23.2, color: C.ink, size: 22 },
-  { text: "DINER", x: 7.5, y: 37.4, color: C.ink, size: 18 },
-  { text: "WAREHOUSE", x: 19.5, y: 39.6, color: C.concrete, size: 16 },
-  { text: "BANK", x: 31, y: 36.3, color: C.ink, size: 18 },
-  { text: "LAKE", x: 43, y: 42.4, color: C.concrete, size: 18 },
-];
+// Floors light enough to need dark lettering.
+const LIGHT_FLOORS = new Set([T.FLOOR, T.CELL, T.SHOP, T.CLINIC, T.PAVEMENT]);
 
 function drawLabels(ctx) {
   ctx.save();
   ctx.textAlign = "center";
-  for (const l of ROOM_LABELS) {
-    ctx.font = `900 ${l.size ?? 22}px "Big Shoulders Stencil Display", Impact, sans-serif`;
+  for (const l of LABELS) {
+    ctx.font = `900 ${l.text.length > 8 ? 16 : 20}px "Big Shoulders Stencil Display", Impact, sans-serif`;
     ctx.globalAlpha = 0.38;
-    ctx.fillStyle = l.color;
+    ctx.fillStyle = LIGHT_FLOORS.has(tiles[Math.floor(l.y)][Math.floor(l.x)]) ? C.ink : C.concrete;
     ctx.fillText(l.text, l.x * TILE, l.y * TILE);
   }
   ctx.restore();
 }
 
-// The outside: lane markings on the road, a chain-link fence along the perimeter wall, and the tunnel's manhole.
-function drawOutside(ctx) {
+// Streets: dashed center lines and curbs on every road, and the manhole you climb out of after breaking out of jail.
+function drawStreets(ctx) {
   ctx.save();
-  ctx.fillStyle = "rgba(240,220,120,.8)";
-  for (let x = 1; x < W - 1; x += 1.5) ctx.fillRect(x * TILE, 30 * TILE - 1.5, TILE * 0.7, 3);
-  ctx.fillStyle = "rgba(230,226,216,.5)";
-  ctx.fillRect(TILE, 29 * TILE + 2, (W - 2) * TILE, 2);
-  ctx.fillRect(TILE, 31 * TILE - 4, (W - 2) * TILE, 2);
-  // fence: posts and diagonal mesh just below the wall
-  ctx.strokeStyle = "rgba(200,205,200,.45)";
-  ctx.lineWidth = 1;
-  const top = 26 * TILE + 3;
-  for (let x = TILE; x < (W - 1) * TILE; x += 8) {
-    ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x + 8, top + 10);
-    ctx.moveTo(x + 8, top);
-    ctx.lineTo(x, top + 10);
-    ctx.stroke();
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (tiles[y][x] !== T.ROAD) continue;
+      const px = x * TILE;
+      const py = y * TILE;
+      const roadAbove = tiles[y - 1]?.[x] === T.ROAD;
+      const roadLeft = tiles[y][x - 1] === T.ROAD;
+      const roadBelow = tiles[y + 1]?.[x] === T.ROAD;
+      const roadRight = tiles[y][x + 1] === T.ROAD;
+      ctx.fillStyle = "rgba(240,220,120,.75)";
+      // the center line runs between the two lanes of each road
+      if (roadAbove && tiles[y - 2]?.[x] !== T.ROAD && x % 2 === 0) ctx.fillRect(px + 4, py - 1.5, TILE * 0.6, 3);
+      if (roadLeft && tiles[y][x - 2] !== T.ROAD && y % 2 === 0) ctx.fillRect(px - 1.5, py + 4, 3, TILE * 0.6);
+      ctx.fillStyle = "rgba(230,226,216,.45)";
+      if (!roadAbove) ctx.fillRect(px, py, TILE, 2);
+      if (!roadBelow) ctx.fillRect(px, py + TILE - 2, TILE, 2);
+      if (!roadLeft) ctx.fillRect(px, py, 2, TILE);
+      if (!roadRight) ctx.fillRect(px + TILE - 2, py, 2, TILE);
+    }
   }
-  ctx.fillStyle = "#6b736e";
-  for (let x = TILE; x < (W - 1) * TILE; x += TILE * 2) fillRR(ctx, x, top - 3, 3, 16, 1.5, "#6b736e");
-  // manhole the tunnel comes up through
-  const mx = 4 * TILE + TILE / 2;
-  const my = 27 * TILE + TILE / 2;
+  const mx = LOCKUP_EXIT.solitary.x * TILE + TILE / 2;
+  const my = LOCKUP_EXIT.solitary.y * TILE + TILE / 2;
   ctx.fillStyle = vgrad(ctx, my - 12, my + 12, "#4a4f4c", "#2c302e");
   ctx.beginPath();
   ctx.arc(mx, my, 12, 0, Math.PI * 2);
@@ -617,7 +587,7 @@ function drawOutside(ctx) {
   ctx.restore();
 }
 
-// Renders the static prison once, at `scale` device pixels per CSS pixel.
+// Renders the static city once, at `scale` device pixels per CSS pixel.
 export async function renderWorld(scale) {
   await document.fonts.load(`900 22px "Big Shoulders Stencil Display"`);
   const canvas = document.createElement("canvas");
@@ -627,7 +597,7 @@ export async function renderWorld(scale) {
   ctx.scale(scale, scale);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!isWall(x, y)) drawFloor(ctx, tiles[y][x], x, y);
   drawCourt(ctx);
-  drawOutside(ctx);
+  drawStreets(ctx);
   drawLabels(ctx);
   drawWallShadows(ctx);
   for (const p of props) if (p.kind !== "graffiti") PROP[p.kind](ctx, p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE);
@@ -919,9 +889,11 @@ export function drawCop(ctx, x, y, facing, phase) {
 }
 
 // Jumpsuit color per gang tag, so crews are easy to spot. No gang: the classic orange.
-const GANG_SUITS = ["#3f7fbf", "#6a8f3a", "#8a4fb0", "#c9a227", "#2f8f8a", "#b0465f", "#5a6470", "#d07a2a"];
-export function suitFor(tag) {
-  if (!tag) return C.orange;
+const GANG_SUITS = ["#3f7fbf", "#6a8f3a", "#8a4fb0", "#c9a227", "#2f8f8a", "#b0465f", "#5a6470", "#7a3b2e"];
+// Jail jumpsuits are orange; on the street, gang members wear their gang's color and everyone else a plain jacket.
+export function suitFor(tag, jailed) {
+  if (jailed) return C.orange;
+  if (!tag) return "#4a6a8a";
   let h = 0;
   for (const ch of tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return GANG_SUITS[h % GANG_SUITS.length];

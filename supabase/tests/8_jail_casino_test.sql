@@ -21,7 +21,7 @@ grant execute on function pg_temp.expect_error(text, text) to authenticated;
 
 delete from inventory where player_id = '00000000-0000-0000-0000-00000000000a';
 update players set cash = 100000, level = 10, energy = 1000, max_energy = 1000, hp = 50, max_hp = 200,
-  solitary_until = null, infirmary_until = null, escaped_at = null, tunnel = 0, heat = 0, nap_at = null
+  solitary_until = null, infirmary_until = null, tunnel = 0, heat = 0, nap_at = null
   where name = 'Alice';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
@@ -37,76 +37,74 @@ end $$;
 select pg_temp.expect_error($$select nap()$$, 'not tired yet');
 reset role; update players set energy = 1000 where name = 'Alice'; set role authenticated;
 
--- digging
+-- digging only works from a jail cell
+select pg_temp.expect_error($$select dig_tunnel()$$, 'not in jail');
+select pg_temp.expect_error($$select escape_prison()$$, 'not in jail');
+reset role; update players set solitary_until = now() + interval '1 hour' where name = 'Alice'; set role authenticated;
 select pg_temp.expect_error($$select dig_tunnel()$$, 'something to dig with');
 select pg_temp.expect_error($$select escape_prison()$$, 'percent done');
-select pg_temp.expect_error($$select outside_job('odd_job')$$, 'outside the walls');
+reset role; insert into inventory (player_id, item_id, qty) values ('00000000-0000-0000-0000-00000000000a', 'spoon', 1); set role authenticated;
 do $$
-declare r json; caught int := 0; digs int := 0;
+declare r json; caught int := 0; digs int := 0; before timestamptz;
 begin
-  perform buy_item('spoon', 1);
   while (select tunnel from players where id = auth.uid()) < 100 and digs < 200 loop
-    reset role;
-    update players set solitary_until = null where name = 'Alice';
-    set role authenticated;
+    select solitary_until into before from players where id = auth.uid();
     r := dig_tunnel();
     digs := digs + 1;
-    if (r->>'caught')::boolean then caught := caught + 1; end if;
+    if (r->>'caught')::boolean then
+      caught := caught + 1;
+      assert (select solitary_until from players where id = auth.uid()) = before + interval '20 minutes', 'caught digging adds 20 minutes';
+    end if;
   end loop;
   assert (select tunnel from players where id = auth.uid()) = 100, 'tunnel finishes';
   raise notice 'PASS digging: finished in % digs, caught % times', digs, caught;
 end $$;
 select pg_temp.expect_error($$select dig_tunnel()$$, 'finished');
 
--- escaping and the outside
+-- breaking out makes you wanted
 do $$ begin
   perform escape_prison();
-  assert (select escaped_at is not null and tunnel = 0 and heat = 10 from players where id = auth.uid()), 'escaped with some heat';
+  assert (select solitary_until is null and tunnel = 0 and heat = 40 from players where id = auth.uid()), 'out, and wanted';
   raise notice 'PASS escape';
 end $$;
-select pg_temp.expect_error($$select dig_tunnel()$$, 'already outside');
-select pg_temp.expect_error($$select outside_job('lottery')$$, 'Unknown job');
+select pg_temp.expect_error($$select city_job('lottery')$$, 'Unknown job');
 
--- work outside until caught, then check the arrest
+-- while wanted, the cops eventually catch up
+reset role; update players set level = 10, energy = 0, cash = 100000 where name = 'Alice'; set role authenticated;
 do $$
-declare r json; jobs int := 0; before bigint;
+declare r json; tries int := 0;
 begin
   loop
-    select cash into before from players where id = auth.uid();
-    r := outside_job('odd_job');
-    jobs := jobs + 1;
-    exit when (r->>'caught')::boolean or jobs > 60;
+    r := city_job('diner');
+    tries := tries + 1;
+    exit when (r->>'caught')::boolean or tries > 200;
+    reset role; update players set energy = 0 where name = 'Alice'; set role authenticated;
   end loop;
   assert (r->>'caught')::boolean, 'heat eventually gets you caught';
-  assert (select escaped_at is null and heat = 0 and solitary_until > now() from players where id = auth.uid()), 'arrested: back inside, in solitary';
-  raise notice 'PASS caught after % odd jobs: %', jobs, r->>'message';
+  assert (select heat = 0 and solitary_until > now() from players where id = auth.uid()), 'arrested: in jail, heat cleared';
+  raise notice 'PASS caught after % meals: %', tries, r->>'message';
 end $$;
 
--- sneaking back in
+-- heat fades 20 points an hour
 reset role;
-update players set solitary_until = null, escaped_at = now(), heat = 40 where name = 'Alice';
-set role authenticated;
+update players set solitary_until = null, heat = 40, heat_at = now() - interval '1 hour' where name = 'Alice';
 do $$ begin
-  perform return_to_prison();
-  assert (select escaped_at is null and heat = 0 from players where id = auth.uid()), 'back inside with no heat';
-  raise notice 'PASS sneaking back in';
+  assert private.heat((select p from players p where name = 'Alice')) = 20, 'heat fades';
 end $$;
-select pg_temp.expect_error($$select return_to_prison()$$, 'not outside');
-
--- the lake bites better than the yard pond
-reset role;
-update players set escaped_at = now(), heat = 0, rod_id = null where name = 'Alice';
+update players set heat = 0, rod_id = null, energy = 1000 where name = 'Alice';
 set role authenticated;
+
+-- fishing still works
 do $$ begin
   perform buy_item('stick-rod', 1);
   perform equip_item('stick-rod');
   perform buy_item('bread', 5);
   perform go_fishing();
-  raise notice 'PASS fishing outside works';
+  raise notice 'PASS fishing';
 end $$;
 -- pickpocketing
 reset role;
-update players set escaped_at = null, solitary_until = null, energy = 1000, cash = 100000, gang_id = null where true;
+update players set solitary_until = null, heat = 0, energy = 1000, cash = 100000, gang_id = null where true;
 set role authenticated;
 select pg_temp.expect_error($$select pickpocket(auth.uid())$$, 'own pocket');
 do $$
@@ -121,7 +119,7 @@ begin
       wins := wins + 1;
       assert (r->>'cash')::bigint between 1 and 5000, 'loot within limits';
     else
-      assert (select solitary_until > now() from players where name = 'Alice'), 'caught means solitary';
+      assert (select solitary_until > now() from players where name = 'Alice'), 'caught means jail';
     end if;
   end loop;
   raise notice 'PASS pickpocketing inmates: % of 60 succeeded', wins;
@@ -130,7 +128,7 @@ do $$
 declare r json; wins int := 0; keys boolean := false;
 begin
   for i in 1..300 loop
-    reset role; update players set solitary_until = null, energy = 100 where name = 'Alice'; set role authenticated;
+    reset role; update players set solitary_until = now() + interval '1 hour', energy = 100 where name = 'Alice'; set role authenticated;
     r := pickpocket_guard();
     if (r->>'success')::boolean then wins := wins + 1; end if;
     if (r->>'keys')::boolean then keys := true; end if;
@@ -194,4 +192,4 @@ begin
   raise notice 'PASS doubling down on % hands', doubled;
 end $$;
 reset role;
-\echo ESCAPE TESTS PASSED
+\echo JAIL AND CASINO TESTS PASSED

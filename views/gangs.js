@@ -28,7 +28,7 @@ function turfSection(turf, odds, gangs) {
   return `
     <section class="shelf">
       <h4>Turf</h4>
-      <p class="hint">Each part of the prison pays its gang every hour, straight into the gang bank. Raiding costs 25 energy; a failed raid costs 30% of your health. Taken turf is protected for 30 minutes.</p>
+      <p class="hint">Each part of town pays its gang every hour, straight into the gang bank. Raiding costs 25 energy; a failed raid costs 30% of your health. Taken turf is protected for 30 minutes.</p>
       <ul class="rows">${turf.map((t) => {
         const mine = t.owner_gang_id && t.owner_gang_id === game.me.gang_id;
         const protectedNow = t.protected_until && new Date(t.protected_until) > Date.now();
@@ -42,7 +42,7 @@ function turfSection(turf, odds, gangs) {
             <span>${esc(t.description)}</span>
             <dl class="facts">
               <div><dt>Pays</dt><dd>${money(t.income_per_hour)} / hour</dd></div>
-              <div><dt>Held by</dt><dd>${t.owner_gang_id ? (mine ? "Your gang" : esc(tags[t.owner_gang_id])) : "The guards"}</dd></div>
+              <div><dt>Held by</dt><dd>${t.owner_gang_id ? (mine ? "Your gang" : esc(tags[t.owner_gang_id])) : "Nobody"}</dd></div>
               ${o && !mine ? `<div><dt>Your odds</dt><dd>${o.chance}%</dd></div>` : ""}
               ${protectedNow ? `<div><dt>Protected</dt><dd>${timer(t.protected_until)}</dd></div>` : ""}
             </dl>

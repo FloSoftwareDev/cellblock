@@ -28,7 +28,7 @@ export function nextRegen(me) {
 
 let items = null;
 
-// The commissary catalog, loaded once.
+// The store catalog, loaded once.
 export async function loadItems() {
   items ??= Object.fromEntries((await select(supabase.from("items").select("*").order("sort"))).map((i) => [i.id, i]));
   return items;

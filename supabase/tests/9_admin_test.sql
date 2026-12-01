@@ -19,9 +19,9 @@ begin
 end $$;
 grant execute on function pg_temp.expect_error(text, text) to authenticated;
 
-update players set cash = 1000, energy = 1, hp = 1, is_admin = false, escaped_at = null,
+update players set cash = 1000, energy = 1, hp = 1, is_admin = false,
   solitary_until = now() + interval '1 hour', infirmary_until = now() + interval '1 hour' where name = 'Bob';
-update players set cash = 1000, is_admin = false, solitary_until = null, infirmary_until = null, escaped_at = null where name = 'Alice';
+update players set cash = 1000, is_admin = false, solitary_until = null, infirmary_until = null where name = 'Alice';
 set role authenticated;
 
 -- non-admins are refused, and can't read the log

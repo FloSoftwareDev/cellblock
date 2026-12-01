@@ -27,7 +27,7 @@ export async function render(view, { go }) {
   const recordFor = Object.fromEntries(records.map((r) => [r.fish_id, r]));
 
   view.innerHTML = `
-    ${sectionHeader("Fish tank", "Cast at the pond in the yard. Your catch swims here until you sell it.")}
+    ${sectionHeader("Fish tank", "Cast at the lake. Your catch swims here until you sell it. Rain, fog and storms make the fish bite better.")}
     ${resultBanner(last)}
     <div class="tackle">
       <div><span>Rod</span><strong>${rod ? `${esc(rod.name)} (+${rod.luck}% luck)` : "None equipped"}</strong></div>
@@ -47,7 +47,7 @@ export async function render(view, { go }) {
             <span>Biggest ${g.best} kg</span>
           </div>
           <div class="row-action"><button class="secondary" data-sell="${g.f.id}">Sell for ${money(g.value)}</button></div>
-        </li>`).join("")}</ul>` : `<p class="empty">The tank is empty. Head to the pond in the yard with a rod and some bait.</p>`}
+        </li>`).join("")}</ul>` : `<p class="empty">The tank is empty. Head to the lake with a rod and some bait.</p>`}
     </section>
     <section class="shelf">
       <h4>Record board</h4>
