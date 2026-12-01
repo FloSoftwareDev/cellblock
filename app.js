@@ -73,7 +73,7 @@ async function openProfile(id) {
   const dialog = document.getElementById("profile");
   const [p, items] = await Promise.all([
     select(supabase.from("players")
-      .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs(name, tag)")
+      .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs!players_gang_id_fkey(name, tag)")
       .eq("id", id).single()),
     loadItems(),
   ]);

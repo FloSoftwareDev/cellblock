@@ -9,13 +9,14 @@ const GROUPS = [
   { kind: "medical", title: "Medical", hint: "Restores health. Works even in the infirmary." },
 ];
 const BONUSES = [["strength", "Strength"], ["defense", "Defense"], ["speed", "Speed"], ["energy", "Energy"], ["heal", "Health"]];
+let mode = "shop";
 let last = null;
 
 function bonusFacts(item) {
   return BONUSES.filter(([key]) => item[key]).map(([key, label]) => `<div><dt>${label}</dt><dd>+${item[key]}</dd></div>`).join("");
 }
 
-function actions(item, owned) {
+function shopActions(item, owned) {
   const me = game.me;
   const equipped = me.weapon_id === item.id || me.armor_id === item.id;
   if (me.level < item.min_level) return `<button class="primary" disabled>Buy</button><small>Unlocks at level ${item.min_level}</small>`;
@@ -33,36 +34,114 @@ function actions(item, owned) {
     <small>You have ${owned}</small>`;
 }
 
+function shopHtml(items, owned) {
+  return GROUPS.map((g) => `
+    <section class="shelf">
+      <h4>${g.title}</h4>
+      <p class="hint">${g.hint}</p>
+      <ul class="rows">${Object.values(items).filter((i) => i.kind === g.kind).map((i) => `
+        <li class="row ${game.me.level < i.min_level ? "locked" : ""}">
+          <div class="row-main">
+            <strong>${esc(i.name)}</strong>
+            <span>${esc(i.description)}</span>
+            <dl class="facts">${bonusFacts(i)}</dl>
+          </div>
+          <div class="row-action">${shopActions(i, owned[i.id] ?? 0)}</div>
+        </li>`).join("")}</ul>
+    </section>`).join("");
+}
+
+function buyReason(listing, item, owned) {
+  if (game.me.level < item.min_level) return `Needs level ${item.min_level}`;
+  if ((item.kind === "weapon" || item.kind === "armor") && owned[item.id]) return "You already own one";
+  if (game.me.cash < listing.price) return `Need ${money(listing.price - game.me.cash)} more`;
+  return "";
+}
+
+function marketHtml(items, owned, listings) {
+  const mine = listings.filter((l) => l.seller_id === game.me.id);
+  const theirs = listings.filter((l) => l.seller_id !== game.me.id);
+  const sellable = Object.entries(owned).filter(([id, qty]) => qty > 0 && id !== game.me.weapon_id && id !== game.me.armor_id);
+  return `
+    <form class="sell-form" id="sellForm">
+      <h4>Sell an item</h4>
+      ${sellable.length ? `
+        <div class="sell-fields">
+          <label>Item <select name="sellItem">${sellable.map(([id, qty]) =>
+            `<option value="${id}">${esc(items[id].name)} (you have ${qty}, shop price ${money(items[id].price)})</option>`).join("")}</select></label>
+          <label>Price <input name="sellPrice" type="number" min="1" max="100000000" value="${items[sellable[0][0]].price}"></label>
+          <button class="primary">List it</button>
+        </div>
+        <small>You get 95% when it sells; the house keeps 5%. Gear you're wearing can't be sold.</small>`
+        : `<p class="hint">Nothing to sell. Buy something in the shop, or take off gear you want to sell.</p>`}
+    </form>
+    <section class="shelf">
+      <h4>For sale</h4>
+      ${theirs.length ? `<ul class="rows">${theirs.map((l) => {
+        const item = items[l.item_id];
+        const reason = buyReason(l, item, owned);
+        return `
+        <li class="row">
+          <div class="row-main">
+            <strong>${esc(item.name)}</strong>
+            <span>Sold by <button class="name-link" data-profile="${l.seller_id}">${esc(l.seller.name)}</button>. Shop price ${money(item.price)}.</span>
+            <dl class="facts">${bonusFacts(item)}</dl>
+          </div>
+          <div class="row-action">
+            <button class="primary" data-buy-listing="${l.id}" ${reason ? "disabled" : ""}>Buy ${money(l.price)}</button>
+            ${reason ? `<small>${reason}</small>` : ""}
+          </div>
+        </li>`;
+      }).join("")}</ul>` : `<p class="empty">Nothing for sale right now.</p>`}
+    </section>
+    ${mine.length ? `
+      <section class="shelf">
+        <h4>Your listings</h4>
+        <ul class="rows">${mine.map((l) => `
+          <li class="row">
+            <div class="row-main"><strong>${esc(items[l.item_id].name)}</strong><span>Listed for ${money(l.price)}</span></div>
+            <div class="row-action"><button class="secondary" data-cancel-listing="${l.id}">Cancel</button></div>
+          </li>`).join("")}</ul>
+      </section>` : ""}`;
+}
+
 export async function render(view) {
-  const [items, inventory] = await Promise.all([
+  const [items, inventory, listings] = await Promise.all([
     loadItems(),
     select(supabase.from("inventory").select("item_id, qty")),
+    mode === "market"
+      ? select(supabase.from("listings").select("id, item_id, price, seller_id, seller:players(name)").order("created_at", { ascending: false }))
+      : Promise.resolve([]),
   ]);
   const owned = Object.fromEntries(inventory.map((row) => [row.item_id, row.qty]));
   view.innerHTML = `
-    ${sectionHeader("Commissary", "Gear to win fights, food for energy and supplies to patch you up.")}
+    ${sectionHeader("Commissary", "Buy from the shop, or trade with other inmates on the market.")}
+    <div class="toggle" role="group" aria-label="Commissary section">
+      <button data-mode="shop" aria-pressed="${mode === "shop"}">Shop</button>
+      <button data-mode="market" aria-pressed="${mode === "market"}">Market</button>
+    </div>
     ${resultBanner(last)}
-    ${GROUPS.map((g) => `
-      <section class="shelf">
-        <h4>${g.title}</h4>
-        <p class="hint">${g.hint}</p>
-        <ul class="rows">${Object.values(items).filter((i) => i.kind === g.kind).map((i) => `
-          <li class="row ${game.me.level < i.min_level ? "locked" : ""}">
-            <div class="row-main">
-              <strong>${esc(i.name)}</strong>
-              <span>${esc(i.description)}</span>
-              <dl class="facts">${bonusFacts(i)}</dl>
-            </div>
-            <div class="row-action">${actions(i, owned[i.id] ?? 0)}</div>
-          </li>`).join("")}</ul>
-      </section>`).join("")}`;
+    ${mode === "shop" ? shopHtml(items, owned) : marketHtml(items, owned, listings)}`;
 
   const run = (btn, name, args) => async () => {
     const r = await act(btn, () => rpc(name, args));
     if (r) last = { tone: "good", text: r.message };
     await render(view);
   };
+  for (const btn of view.querySelectorAll("[data-mode]")) {
+    btn.onclick = () => { mode = btn.dataset.mode; last = null; render(view); };
+  }
   for (const btn of view.querySelectorAll("[data-buy]")) btn.onclick = run(btn, "buy_item", { item_id: btn.dataset.buy, qty: 1 });
   for (const btn of view.querySelectorAll("[data-equip]")) btn.onclick = run(btn, "equip_item", { item_id: btn.dataset.equip });
   for (const btn of view.querySelectorAll("[data-use]")) btn.onclick = run(btn, "use_item", { item_id: btn.dataset.use });
+  for (const btn of view.querySelectorAll("[data-buy-listing]")) btn.onclick = run(btn, "buy_listing", { listing_id: Number(btn.dataset.buyListing) });
+  for (const btn of view.querySelectorAll("[data-cancel-listing]")) btn.onclick = run(btn, "cancel_listing", { listing_id: Number(btn.dataset.cancelListing) });
+  const sell = view.querySelector("#sellForm");
+  if (mode === "market" && sell.sellItem) {
+    sell.sellItem.onchange = () => { sell.sellPrice.value = items[sell.sellItem.value].price; };
+    sell.onsubmit = async (e) => {
+      e.preventDefault();
+      await run(e.submitter, "list_item", { item_id: sell.sellItem.value, price: Number(sell.sellPrice.value) })();
+    };
+  }
 }

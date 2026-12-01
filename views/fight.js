@@ -16,7 +16,7 @@ export async function render(view) {
   const me = game.me;
   const lock = lockdown(me);
   const players = await select(supabase.from("players")
-    .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs(tag)")
+    .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs!players_gang_id_fkey(tag)")
     .neq("id", me.id).order("level", { ascending: false }).limit(50));
   const items = await loadItems();
   const mine = effectiveStats(me, items);

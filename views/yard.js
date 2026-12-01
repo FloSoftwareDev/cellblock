@@ -7,7 +7,7 @@ const STEPS = [
   { section: "gym", title: "Train a stat", text: "Strength, defense and speed decide who wins a fight." },
   { section: "fight", title: "Pick a fight", text: "Beat another inmate and take 10% of their cash." },
 ];
-const MESSAGE_SELECT = "id, body, created_at, player:players(id, name, avatar_url, gang:gangs(tag))";
+const MESSAGE_SELECT = "id, body, created_at, player:players(id, name, avatar_url, gang:gangs!players_gang_id_fkey(tag))";
 let channel = null;
 
 function rationCard() {

@@ -31,7 +31,7 @@ function gangRow(g, i) {
 
 export async function render(view) {
   const b = BOARDS[board];
-  let query = supabase.from(b.table).select(b.table === "players" ? "id, name, avatar_url, level, cash, gang:gangs(tag)" : "*");
+  let query = supabase.from(b.table).select(b.table === "players" ? "id, name, avatar_url, level, cash, gang:gangs!players_gang_id_fkey(tag)" : "*");
   for (const col of b.order) query = query.order(col, { ascending: false });
   const rows = await select(query.limit(25));
   view.innerHTML = `
