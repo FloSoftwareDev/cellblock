@@ -48,6 +48,7 @@ function renderShell() {
       <p>Walk with the arrow keys or WASD, or tap where you want to go. Stand next to something and press <kbd>E</kbd> to use it:
         train at the gym equipment, take jobs at the hustle board in the cell block, shop at the commissary counter, gamble at the casino tables,
         or fish in the yard pond.
+        Dig a tunnel from the loose tile in any cell to escape, but watch out for the guards.
         Click another inmate to size them up or start a fight.</p>
       <button class="secondary" id="welcomeClose">Got it</button>
     </div>
@@ -138,12 +139,21 @@ async function openProfile(id) {
         <p class="hint">${gear ? `Carrying ${gear}.` : "No gear."}${p.id === game.me.id ? "" : ` ${odds}.`}</p>
         <div class="profile-actions">
           <button class="primary" data-attack-profile ${reason ? "disabled" : ""}>Attack</button>
+          <button class="secondary" data-pick-profile ${reason ? "disabled" : ""}>Pickpocket</button>
           <button class="secondary" data-close>Close</button>
           <small>${reason || "Costs 10 energy. The loser pays 10% of their cash."}</small>
         </div>
       </div>
     </div>`;
   dialog.querySelector("[data-close]").onclick = () => dialog.close();
+  const pick = dialog.querySelector("[data-pick-profile]");
+  pick.onclick = async () => {
+    const r = await act(pick, async () => {
+      const res = await rpc("pickpocket", { target_id: p.id });
+      return { ...res, tone: res.success ? "good" : "bad" };
+    });
+    if (r) dialog.close();
+  };
   const attack = dialog.querySelector("[data-attack-profile]");
   attack.onclick = async () => {
     const r = await act(attack, async () => {
@@ -196,6 +206,14 @@ async function renderHud(me) {
       <span title="Speed">SPD <b>${stats.speed}</b></span>
       ${me.energy < me.max_energy || me.hp < me.max_hp ? `<span class="hud-regen">+ in ${timer(regen)}</span>` : ""}
     </div>
+    ${me.escaped_at ? `
+      <div class="hud-run">
+        <span>On the run</span>
+        <div class="hud-bar-track" title="Heat: the chance the police pick you up"><div style="width:${me.heat}%"></div></div>
+        <span>Heat ${me.heat}%</span>
+      </div>` : me.tunnel > 0 ? `
+      <div class="hud-tunnel"><span>Tunnel</span>
+        <div class="hud-bar-track"><div style="width:${me.tunnel}%"></div></div><span>${me.tunnel}%</span></div>` : ""}
     ${lock ? `
       <div class="hud-lock ${lock.kind}">
         <span>${lock.kind === "solitary" ? "Solitary" : "Infirmary"} ${timer(lock.until)}</span>

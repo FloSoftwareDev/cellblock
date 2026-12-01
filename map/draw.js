@@ -14,7 +14,7 @@ const FLOORS = {
   [T.FLOOR]: ["#9aa09a", "#8e948e"], [T.CELL]: ["#8b938e", "#80887f"], [T.ASPHALT]: ["#464b48", "#3c413e"],
   [T.GRASS]: ["#5a7a47", "#4f6d3f"], [T.GYM]: ["#33373a", "#2d3134"], [T.SHOP]: ["#b7ae96", "#aaa189"],
   [T.FELT]: ["#43362e", "#3a2f28"], [T.CLINIC]: ["#ecebe6", "#e2e1db"], [T.DARK]: ["#262b28", "#202523"],
-  [T.DOOR]: ["#8a7154", "#7a6349"], [T.BARS]: ["#8b938e", "#80887f"],
+  [T.DOOR]: ["#8a7154", "#7a6349"], [T.BARS]: ["#8b938e", "#80887f"], [T.ROAD]: ["#3a3e3c", "#323634"],
 };
 
 // ---------- small drawing helpers ----------
@@ -172,6 +172,15 @@ function drawBars(ctx) {
       if (tiles[y][x] !== T.BARS) continue;
       const px = x * TILE;
       const py = y * TILE;
+      // A north-south run of bars (like B block's cell fronts) gets horizontal rods.
+      const vertical = [y - 1, y + 1].some((j) => j >= 0 && j < H && (tiles[j][x] === T.BARS || tiles[j][x] === T.DOOR) && tiles[y][x - 1] !== T.WALL);
+      if (vertical) {
+        ctx.fillStyle = vgrad(ctx, py, py + TILE, "#3b4440", "#161c19");
+        for (let i = 4; i < TILE; i += 7) fillRR(ctx, px - 2, py + i, TILE + 4, 3, 1.5, ctx.fillStyle);
+        fillRR(ctx, px + 2, py, 4, TILE, 2, "#2a322e");
+        fillRR(ctx, px + TILE - 6, py, 3, TILE, 1.5, "#2a322e");
+        continue;
+      }
       ctx.fillStyle = vgrad(ctx, py - 14, py + TILE, "#3b4440", "#161c19");
       for (let i = 4; i < TILE; i += 7) fillRR(ctx, px + i, py - 14, 3, TILE + 12, 1.5, ctx.fillStyle);
       fillRR(ctx, px, py + 1, TILE, 4, 2, "#2a322e");
@@ -402,6 +411,116 @@ const PROP = {
     ctx.fillRect(x + 6, y + 4, 2, 14);
     fillRR(ctx, x + 2, y + 1, w - 4, 3, 1.5, "#2a2420");
   },
+  cot(ctx, x, y, w, h) {
+    PROP.bunk(ctx, x, y, w, h);
+  },
+  "loose-tile"(ctx, x, y) {
+    fillRR(ctx, x + 4, y + 5, 24, 22, 2, "rgba(0,0,0,.18)");
+    ctx.save();
+    ctx.translate(x + 16, y + 16);
+    ctx.rotate(0.12);
+    fillRR(ctx, -11, -10, 22, 20, 2, vgrad(ctx, -10, 10, "#9aa29c", "#7d847f"));
+    ctx.strokeStyle = "rgba(0,0,0,.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-8, -6); ctx.lineTo(-1, 0); ctx.lineTo(-4, 7);
+    ctx.moveTo(-1, 0); ctx.lineTo(7, -3);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "rgba(20,16,12,.55)";
+    ctx.fillRect(x + 5, y + 25, 22, 3);
+  },
+  "diner-counter"(ctx, x, y, w) {
+    dropShadow(ctx, x, y + 4, w, 22, 6);
+    fillRR(ctx, x, y + 4, w, 22, 6, vgrad(ctx, y + 4, y + 26, "#c94b3a", "#8f2c20"));
+    fillRR(ctx, x, y + 4, w, 7, 6, "#e9e5db");
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = "#3a3330";
+      ctx.beginPath();
+      ctx.arc(x + 18 + i * ((w - 36) / 4), y + 31, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    fillRR(ctx, x + 12, y + 6, 14, 4, 2, "#f2c14e");
+    fillRR(ctx, x + w - 34, y + 6, 18, 4, 2, "#a8d5c2");
+  },
+  booth(ctx, x, y, w) {
+    dropShadow(ctx, x + 2, y + 4, w - 4, 24, 6);
+    fillRR(ctx, x + 2, y + 4, w - 4, 24, 6, vgrad(ctx, y + 4, y + 28, "#b5302a", "#7d1f19"));
+    fillRR(ctx, x + 10, y + 10, w - 20, 12, 3, "#e9e5db");
+  },
+  crates(ctx, x, y, w, h) {
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const cx = x + i * TILE + 2;
+        const cy = y + j * TILE + 2;
+        dropShadow(ctx, cx, cy, TILE - 4, TILE - 4, 3);
+        fillRR(ctx, cx, cy, TILE - 4, TILE - 4, 3, vgrad(ctx, cy, cy + TILE, "#b48a57", "#86643c"));
+        ctx.strokeStyle = "rgba(60,40,20,.55)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx + 3, cy + 3, TILE - 10, TILE - 10);
+        ctx.beginPath();
+        ctx.moveTo(cx + 3, cy + 3);
+        ctx.lineTo(cx + TILE - 7, cy + TILE - 7);
+        ctx.stroke();
+      }
+    }
+  },
+  vault(ctx, x, y, w, h) {
+    dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 8);
+    fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 8, vgrad(ctx, y, y + h, "#9aa29e", "#5e6662"));
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    ctx.fillStyle = vgrad(ctx, cy - 20, cy + 20, "#c7ccc9", "#7a827e");
+    ctx.beginPath();
+    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#3a403d";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#f2c14e";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  "bank-desk"(ctx, x, y, w) {
+    dropShadow(ctx, x, y + 6, w, 18, 4);
+    fillRR(ctx, x, y + 6, w, 18, 4, vgrad(ctx, y + 6, y + 24, "#5b4636", "#3e2f24"));
+    for (let i = 0; i < 3; i++) fillRR(ctx, x + 16 + i * ((w - 40) / 2), y + 10, 10, 7, 1, "#a8d5c2");
+  },
+  lake(ctx, x, y, w, h) {
+    // a soft muddy shore, then water deepening toward the middle, and a little wooden dock
+    fillRR(ctx, x - 4, y - 4, w + 8, h + 8, 40, "#8a7a55");
+    const water = ctx.createRadialGradient(x + w / 2, y + h / 2, 10, x + w / 2, y + h / 2, Math.max(w, h) / 1.7);
+    water.addColorStop(0, "#174552");
+    water.addColorStop(0.65, "#2a6773");
+    water.addColorStop(1, "#4f8f8a");
+    fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 36, water);
+    ctx.strokeStyle = "rgba(220,240,240,.25)";
+    ctx.lineWidth = 1.4;
+    for (const [rx, ry, rw] of [[0.3, 0.3, 30], [0.6, 0.55, 44], [0.4, 0.75, 22], [0.75, 0.3, 18]]) {
+      ctx.beginPath();
+      ctx.ellipse(x + w * rx, y + h * ry, rw, rw * 0.35, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    fillRR(ctx, x - 6, y + h * 0.42, 70, 14, 2, vgrad(ctx, y + h * 0.42, y + h * 0.42 + 14, "#a27a52", "#7b5a3b"));
+    ctx.fillStyle = "rgba(0,0,0,.2)";
+    for (let i = 1; i < 6; i++) ctx.fillRect(x - 6 + i * 11.5, y + h * 0.42, 1, 14);
+  },
+  truck(ctx, x, y, w, h) {
+    dropShadow(ctx, x, y + 2, w, h + 2, 6);
+    fillRR(ctx, x, y + 2, w - 26, h + 2, 4, vgrad(ctx, y, y + h, "#e9e5db", "#bcb7aa"));
+    fillRR(ctx, x + w - 28, y + 6, 28, h - 6, 6, vgrad(ctx, y, y + h, "#3f7fbf", "#2b5c8f"));
+    fillRR(ctx, x + w - 12, y + 9, 8, h - 14, 2, "#a8d5ef");
+    ctx.font = "800 11px Archivo, system-ui, sans-serif";
+    ctx.fillStyle = "#3f7fbf";
+    ctx.fillText("PRISON SUPPLY", x + 8, y + h / 2 + 6);
+  },
   bed(ctx, x, y, w, h) {
     dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 5);
     fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 5, vgrad(ctx, y, y + h, "#c3cbc7", "#9ea7a3"));
@@ -414,6 +533,7 @@ const PROP = {
 // Warm pools of light from ceiling lamps, added on top of the finished floor.
 const LAMPS = [
   [5, 7], [14, 7], [10, 13], [22, 13], [34, 13], [4, 18], [4, 22], [14, 20], [23, 18], [23, 22], [32, 19], [37, 19],
+  [41, 4], [41, 12], [41, 20], [46, 3], [46, 8], [46, 13], [46, 18], [7, 36], [19, 36], [31, 36],
 ];
 
 function drawLights(ctx) {
@@ -439,6 +559,11 @@ const ROOM_LABELS = [
   { text: "CASINO", x: 24, y: 20.8, color: C.concrete },
   { text: "INFIRMARY", x: 31.5, y: 23.3, color: C.ink, size: 14 },
   { text: "SOLITARY", x: 37.5, y: 23.3, color: C.concrete, size: 12 },
+  { text: "B", x: 41, y: 23.2, color: C.ink, size: 22 },
+  { text: "DINER", x: 7.5, y: 37.4, color: C.ink, size: 18 },
+  { text: "WAREHOUSE", x: 19.5, y: 39.6, color: C.concrete, size: 16 },
+  { text: "BANK", x: 31, y: 36.3, color: C.ink, size: 18 },
+  { text: "LAKE", x: 43, y: 42.4, color: C.concrete, size: 18 },
 ];
 
 function drawLabels(ctx) {
@@ -453,6 +578,45 @@ function drawLabels(ctx) {
   ctx.restore();
 }
 
+// The outside: lane markings on the road, a chain-link fence along the perimeter wall, and the tunnel's manhole.
+function drawOutside(ctx) {
+  ctx.save();
+  ctx.fillStyle = "rgba(240,220,120,.8)";
+  for (let x = 1; x < W - 1; x += 1.5) ctx.fillRect(x * TILE, 30 * TILE - 1.5, TILE * 0.7, 3);
+  ctx.fillStyle = "rgba(230,226,216,.5)";
+  ctx.fillRect(TILE, 29 * TILE + 2, (W - 2) * TILE, 2);
+  ctx.fillRect(TILE, 31 * TILE - 4, (W - 2) * TILE, 2);
+  // fence: posts and diagonal mesh just below the wall
+  ctx.strokeStyle = "rgba(200,205,200,.45)";
+  ctx.lineWidth = 1;
+  const top = 26 * TILE + 3;
+  for (let x = TILE; x < (W - 1) * TILE; x += 8) {
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x + 8, top + 10);
+    ctx.moveTo(x + 8, top);
+    ctx.lineTo(x, top + 10);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#6b736e";
+  for (let x = TILE; x < (W - 1) * TILE; x += TILE * 2) fillRR(ctx, x, top - 3, 3, 16, 1.5, "#6b736e");
+  // manhole the tunnel comes up through
+  const mx = 4 * TILE + TILE / 2;
+  const my = 27 * TILE + TILE / 2;
+  ctx.fillStyle = vgrad(ctx, my - 12, my + 12, "#4a4f4c", "#2c302e");
+  ctx.beginPath();
+  ctx.arc(mx, my, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.12)";
+  for (let i = -8; i <= 8; i += 4) {
+    ctx.beginPath();
+    ctx.moveTo(mx - 9, my + i);
+    ctx.lineTo(mx + 9, my + i);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // Renders the static prison once, at `scale` device pixels per CSS pixel.
 export async function renderWorld(scale) {
   await document.fonts.load(`900 22px "Big Shoulders Stencil Display"`);
@@ -463,6 +627,7 @@ export async function renderWorld(scale) {
   ctx.scale(scale, scale);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!isWall(x, y)) drawFloor(ctx, tiles[y][x], x, y);
   drawCourt(ctx);
+  drawOutside(ctx);
   drawLabels(ctx);
   drawWallShadows(ctx);
   for (const p of props) if (p.kind !== "graffiti") PROP[p.kind](ctx, p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE);
@@ -706,6 +871,50 @@ export function drawBubble(ctx, x, y, text) {
   ctx.fillStyle = C.ink;
   ctx.textAlign = "center";
   ctx.fillText(shown, cx, top + 16.5, w - 12);
+  ctx.restore();
+}
+
+// A guard in a navy uniform and cap, swinging a flashlight beam ahead of him.
+export function drawGuard(ctx, x, y, facing, phase) {
+  const cx = x + TILE / 2;
+  const feet = y + TILE - 3;
+  const dir = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[facing];
+  // flashlight cone
+  ctx.save();
+  const beam = ctx.createRadialGradient(cx, feet - 14, 4, cx + dir[0] * 60, feet - 14 + dir[1] * 60, 70);
+  beam.addColorStop(0, "rgba(255,244,200,.38)");
+  beam.addColorStop(1, "rgba(255,244,200,0)");
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  const a = Math.atan2(dir[1], dir[0]) + Math.sin(phase * Math.PI * 2) * 0.12;
+  ctx.moveTo(cx, feet - 14);
+  ctx.arc(cx, feet - 14, 110, a - 0.38, a + 0.38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  drawBody(ctx, x, y, { facing, step: Math.floor(phase * 4) % 2 === 0, skin: "#d9a47c", you: false, suit: "#2c3e5c" });
+  // cap with a badge
+  fillRR(ctx, cx - 8, feet - 39, 16, 6, 3, "#1c2a40");
+  fillRR(ctx, cx - 9, feet - 34.5, 18, 2.5, 1.2, "#162133");
+  ctx.fillStyle = "#f2c14e";
+  ctx.beginPath();
+  ctx.arc(cx, feet - 36, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// A police cruiser seen from above, light bar flashing.
+export function drawCop(ctx, x, y, facing, phase) {
+  ctx.save();
+  ctx.translate(x + TILE / 2, y + TILE / 2);
+  if (facing === "left") ctx.scale(-1, 1);
+  dropShadow(ctx, -30, -14, 60, 28, 8);
+  fillRR(ctx, -30, -14, 60, 28, 8, vgrad(ctx, -14, 14, "#f3f1ec", "#c9c5bb"));
+  fillRR(ctx, -12, -14, 24, 28, 2, "#1a1c1b");
+  fillRR(ctx, 6, -11, 14, 22, 4, "#5f8fae");
+  fillRR(ctx, -24, -11, 10, 22, 4, "#5f8fae");
+  const on = Math.floor(phase * 6) % 2 === 0;
+  fillRR(ctx, -4, -12, 8, 11, 2, on ? "#e8402a" : "#5a1d16");
+  fillRR(ctx, -4, 1, 8, 11, 2, on ? "#3a5de0" : "#1b2856");
   ctx.restore();
 }
 

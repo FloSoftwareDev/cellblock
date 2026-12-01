@@ -2,8 +2,8 @@
 import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
-import { W, H, SPAWN, LOCKUP_SPAWN, walkable, actionAt, findPath, nearestWalkable } from "../map/world.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor } from "../map/draw.js";
+import { W, H, SPAWN, LOCKUP_SPAWN, OUTSIDE_SPAWN, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
+import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCop } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
 // How close the camera is: bigger means larger, easier-to-read inmates and objects.
@@ -12,6 +12,9 @@ const BUBBLE_MS = 6000;
 const FLOAT_MS = 1400;
 const POSE_MS = { lift: 900, hurt: 1200, fish: 2200 };
 const RARITY_COLORS = ["#cfcbc2", "#8fc79b", "#7fc4ef", "#f2c14e"];
+const GUARD_SIGHT = 3; // tiles: you can't dig with a guard this close
+const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", nap: "+25% health", pick: "5 energy", "pick-guard": "5 energy",
+  diner: "+40 energy", odd_job: "10 energy", heist: "30 energy, risky" };
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
@@ -38,8 +41,13 @@ function at(p) {
   return { x: p.fromX + (p.x - p.fromX) * Math.min(1, p.t), y: p.fromY + (p.y - p.fromY) * Math.min(1, p.t) };
 }
 
+// Where the player is allowed to be: their lockdown room, the outside (while escaped), or the prison.
+function regionFor(player) {
+  return lockdown(player)?.kind ?? (player.escaped_at ? "outside" : "prison");
+}
+
 function placeMe(confinedTo) {
-  const spawn = confinedTo ? LOCKUP_SPAWN[confinedTo] : SPAWN;
+  const spawn = LOCKUP_SPAWN[confinedTo] ?? (confinedTo === "outside" ? OUTSIDE_SPAWN : SPAWN);
   me = { x: spawn.x, y: spawn.y, fromX: spawn.x, fromY: spawn.y, t: 1, facing: "down", path: [], confinedTo };
 }
 
@@ -64,8 +72,7 @@ function nextStep() {
 // Keeps the player inside solitary or the infirmary while locked up, and lets them out after.
 export function syncLockdown() {
   if (!me) return;
-  const lock = lockdown(game.me);
-  const confinedTo = lock ? lock.kind : null;
+  const confinedTo = regionFor(game.me);
   if (me.confinedTo !== confinedTo) {
     placeMe(confinedTo);
     lastSent = "";
@@ -144,17 +151,106 @@ async function fish(action) {
   busy = false;
 }
 
+function guards(now) {
+  return PATROLS.filter((pt) => pt.kind === "guard").map((pt) => patrolPosition(pt, now));
+}
+
+function distance(a, b) {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+// A full-screen fade with a line of text, for crawling through the tunnel, sneaking back in or getting arrested.
+async function transition(text, during) {
+  const fx = document.getElementById("fx");
+  fx.querySelector("span").textContent = text;
+  fx.hidden = false;
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  try {
+    await during();
+  } finally {
+    await refreshMe();
+    setTimeout(() => { fx.hidden = true; }, 600);
+  }
+}
+
+// Runs a server action from the map with a pose, shows the result over the player, and refreshes stats.
+async function perform(poseKind, work) {
+  busy = true;
+  if (poseKind) { pose(me, poseKind); emote(game.me.id, poseKind); }
+  try {
+    await work();
+  } catch (err) {
+    me.pose = null;
+    toast(err.message, "bad");
+  }
+  await refreshMe();
+  busy = false;
+}
+
+function dig() {
+  if (guards(Date.now()).some((g) => distance(g, me) <= GUARD_SIGHT)) {
+    toast("A guard is right there. Wait for him to pass.", "bad");
+    return;
+  }
+  return perform("lift", async () => {
+    const r = await rpc("dig_tunnel");
+    if (r.caught) toast(r.message, "bad");
+    else float(game.me.id, r.tunnel >= 100 ? "Tunnel finished!" : "Tunnel " + r.tunnel + "%", "#e8661f");
+  });
+}
+
+function outsideJob(job) {
+  return perform(job === "odd_job" ? "lift" : null, async () => {
+    const r = await rpc("outside_job", { job });
+    if (r.caught) {
+      await transition("Sirens. A patrol car pulls up...", async () => {});
+      toast(r.message, "bad");
+      return;
+    }
+    toast(r.message, "good");
+    float(game.me.id, "Heat " + r.heat + "%", r.heat > 50 ? "#f0a090" : "#cfcbc2");
+  });
+}
+
+function pickpocket(targetId) {
+  return perform(null, async () => {
+    const r = targetId === "guard" ? await rpc("pickpocket_guard") : await rpc("pickpocket", { target_id: targetId });
+    if (r.success) float(game.me.id, r.keys ? "+$" + r.cash + " and keys!" : "+$" + r.cash, "#8fc79b");
+    else toast(r.message, "bad");
+  });
+}
+
 function useAction(action) {
   if (!action || busy) return;
   if (action.kind === "train") return train(action.stat);
   if (action.kind === "fish") return fish(action);
+  if (action.kind === "nap") return perform(null, async () => { toast((await rpc("nap")).message, "good"); });
+  if (action.kind === "dig") return dig();
+  if (action.kind === "escape") return transition("Crawling through the tunnel...", async () => { toast((await rpc("escape_prison")).message, "good"); });
+  if (action.kind === "return") return transition("Hiding in the back of the supply truck...", async () => { toast((await rpc("return_to_prison")).message, "good"); });
+  if (action.kind === "job") return outsideJob(action.job);
+  if (action.kind === "pick" || action.kind === "pick-guard") return pickpocket(action.target);
   hooks.openPanel(action.panel);
+}
+
+// What the player can do right where they stand: a prop next to them, or a guard or inmate within reach.
+function currentAction() {
+  const action = actionAt(me.x, me.y);
+  if (action?.kind === "dig" && game.me.tunnel >= 100) return { ...action, verb: "Crawl through the tunnel", kind: "escape" };
+  if (action) return action;
+  if (me.confinedTo === "prison" && guards(Date.now()).some((g) => distance(g, me) <= 1)) {
+    return { label: "Guard", verb: "Pickpocket", kind: "pick-guard", target: "guard" };
+  }
+  for (const [id, o] of others) {
+    if (distance(at(o), me) <= 1) return { label: o.name, verb: "Pickpocket", kind: "pick", target: id };
+  }
+  return null;
 }
 
 function renderAction() {
   const box = document.getElementById("action");
-  const action = actionAt(me.x, me.y);
-  const id = action ? action.label : "";
+  const action = currentAction();
+  const id = action ? action.label + "|" + action.verb : "";
   if (shownAction === id) return;
   shownAction = id;
   box.hidden = !action;
@@ -162,9 +258,9 @@ function renderAction() {
   box.innerHTML = `
     <span class="action-label">${esc(action.label)}</span>
     <button class="primary" id="actionBtn">${esc(action.verb)}</button>
-    ${action.kind === "train" ? "<small>5 energy</small>" : action.kind === "fish" ? "<small>10 energy + bait</small>" : ""}
+    ${COSTS[action.job ?? action.kind] ? "<small>" + COSTS[action.job ?? action.kind] + "</small>" : ""}
     <kbd>E</kbd>`;
-  document.getElementById("actionBtn").onclick = () => useAction(actionAt(me.x, me.y));
+  document.getElementById("actionBtn").onclick = () => useAction(currentAction());
 }
 
 // ---------- network ----------
@@ -262,6 +358,14 @@ function draw() {
 
   const now = Date.now();
   const step = Math.floor(now / 140) % 2 === 0;
+  for (const pt of PATROLS) {
+    const g = patrolPosition(pt, now);
+    const gx = g.x * TILE - ox;
+    const gy = g.y * TILE - oy;
+    if (gx < -80 || gy < -80 || gx > cam.vw + 80 || gy > cam.vh + 80) continue;
+    if (pt.kind === "guard") drawGuard(ctx, gx, gy, g.facing, (now % 1000) / 1000);
+    else drawCop(ctx, gx, gy, g.facing, (now % 1000) / 1000);
+  }
   const people = [...others.entries()].map(([id, o]) => ({ id, o, p: at(o) }));
   people.push({ id: game.me.id, o: me, p: pos, you: true });
   people.sort((a, b) => a.p.y - b.p.y);
@@ -299,7 +403,7 @@ function onKeyDown(e) {
     if (me.t >= 1 && !e.repeat) stepTo(me.x + k[0], me.y + k[1], k[2]);
     return;
   }
-  if ((e.key.toLowerCase() === "e" || e.key === "Enter") && !e.repeat) useAction(actionAt(me.x, me.y));
+  if ((e.key.toLowerCase() === "e" || e.key === "Enter") && !e.repeat) useAction(currentAction());
 }
 
 function onKeyUp(e) {
@@ -326,11 +430,14 @@ export async function start(container, appHooks) {
   hooks = appHooks;
   // Pre-render at the screen's pixel density (at least 2x) so nothing looks pixelated.
   if (!worldImage) {
-    worldScale = Math.min(3, Math.max(2, Math.ceil((window.devicePixelRatio || 1) * zoom())));
+    // Sharp at the screen's density, but capped so the pre-rendered map stays under ~24 million pixels.
+    const budget = Math.floor(Math.sqrt(24e6 / (W * TILE * H * TILE)) * 10) / 10;
+    worldScale = Math.min(budget, Math.max(1.5, Math.ceil((window.devicePixelRatio || 1) * zoom())));
     worldImage = await renderWorld(worldScale);
   }
-  placeMe(lockdown(game.me)?.kind ?? null);
-  container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to. Click or tap to walk somewhere."></canvas>`;
+  placeMe(regionFor(game.me));
+  container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to. Click or tap to walk somewhere."></canvas>
+    <div id="fx" class="fx" hidden><span></span></div>`;
   canvas = container.querySelector("canvas");
   sizeCanvas();
   window.addEventListener("resize", sizeCanvas);

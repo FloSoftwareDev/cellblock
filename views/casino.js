@@ -17,6 +17,30 @@ let slotsOut = "";
 let diceOut = "";
 let under = 50;
 let finishedHand = null;
+let pokerResult = null;
+let pokerHolds = [false, false, false, false, false];
+const PAYTABLE = [["Royal flush", 250], ["Straight flush", 50], ["Four of a kind", 25], ["Full house", 9], ["Flush", 6],
+  ["Straight", 4], ["Three of a kind", 3], ["Two pair", 2], ["Jacks or better", 1]];
+
+function pokerTable(live) {
+  const cards = live?.cards ?? pokerResult?.cards;
+  return `
+    <form class="table poker" id="poker">
+      <h4>Video poker</h4>
+      <p class="hint">Jacks or Better. Hold the cards you want, draw the rest. A pair of jacks or better pays your bet back.</p>
+      ${cards ? `<div class="cards poker-cards">${cards.map((c, i) => live
+        ? `<button type="button" class="hold ${pokerHolds[i] ? "held" : ""}" data-hold="${i}" aria-pressed="${pokerHolds[i]}">${card(c)}<span>${pokerHolds[i] ? "Held" : "Hold"}</span></button>`
+        : `<div class="hold">${card(c)}</div>`).join("")}</div>` : ""}
+      ${pokerResult && !live ? `<p class="outcome ${pokerResult.net > 0 ? "won" : pokerResult.net < 0 ? "lost" : ""}">${pokerResult.hand}. ${pokerResult.net > 0 ? `+${money(pokerResult.net)}` : pokerResult.net < 0 ? `−${money(-pokerResult.net)}` : "Bet returned"}</p>` : ""}
+      <div class="bj-actions">
+        ${live ? `<button class="primary" value="draw">Draw</button><small>Bet ${money(live.bet)}</small>`
+          : `<div class="bet"><label for="pokerBet">Bet</label><input id="pokerBet" type="number" min="1" max="${game.me.cash}" value="${pokerResult ? 10 : 10}" name="bet"></div>
+             <button class="primary" value="deal">Deal</button>`}
+      </div>
+      <details class="paytable"><summary>Pays</summary>
+        <dl>${PAYTABLE.map(([h, m]) => `<div><dt>${h}</dt><dd>${m}×</dd></div>`).join("")}</dl></details>
+    </form>`;
+}
 let lastSpin = null;
 let rouletteKind = "red";
 
@@ -79,6 +103,7 @@ function blackjackTable(live) {
         <div class="bj-actions">
           <button class="primary" value="hit">Hit</button>
           <button class="secondary" value="stand">Stand</button>
+          ${live.player_cards.length === 2 ? `<button class="secondary" value="double" ${game.me.cash < live.bet ? "disabled" : ""}>Double</button>` : ""}
           <small>Bet ${money(live.bet)}</small>
         </div>` : `
         <div class="bj-actions">
@@ -94,10 +119,11 @@ export async function render(view) {
     view.innerHTML = `${sectionHeader("Casino", "Blackjack, roulette, slots and dice, cash only.")}${lockdownPanel(lock)}`;
     return;
   }
-  const live = await rpc("blackjack_state");
+  const [live, pokerLive] = await Promise.all([rpc("blackjack_state"), rpc("poker_state")]);
   view.innerHTML = `
-    ${sectionHeader("Casino", "Blackjack, roulette, slots and dice, cash only. On average the house keeps a few percent.")}
+    ${sectionHeader("Casino", "Blackjack, video poker, roulette, slots and dice, cash only. On average the house keeps a few percent.")}
     ${blackjackTable(live)}
+    ${pokerTable(pokerLive)}
     <div class="tables">
       ${rouletteTable()}
       <form class="table" id="slots">
@@ -124,9 +150,25 @@ export async function render(view) {
     e.preventDefault();
     const move = e.submitter.value;
     const r = await act(e.submitter, () => move === "deal" ? rpc("blackjack_deal", { bet: Number(blackjack.bet.value) })
-      : rpc(move === "hit" ? "blackjack_hit" : "blackjack_stand"));
+      : rpc({ hit: "blackjack_hit", stand: "blackjack_stand", double: "blackjack_double" }[move]));
     if (r?.finished) finishedHand = r;
     else if (r) finishedHand = null;
+    await render(view);
+  };
+
+  const poker = view.querySelector("#poker");
+  for (const btn of poker.querySelectorAll("[data-hold]")) {
+    btn.onclick = () => { pokerHolds[Number(btn.dataset.hold)] = !pokerHolds[Number(btn.dataset.hold)]; render(view); };
+  }
+  poker.onsubmit = async (e) => {
+    e.preventDefault();
+    if (e.submitter.value === "deal") {
+      const r = await act(e.submitter, () => rpc("poker_deal", { bet: Number(poker.bet.value) }));
+      if (r) { pokerResult = null; pokerHolds = [false, false, false, false, false]; }
+    } else {
+      const r = await act(e.submitter, () => rpc("poker_draw", { holds: pokerHolds }));
+      if (r) pokerResult = r;
+    }
     await render(view);
   };
 

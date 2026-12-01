@@ -9,6 +9,7 @@ const GROUPS = [
   { kind: "medical", title: "Medical", hint: "Restores health. Works even in the infirmary." },
   { kind: "rod", title: "Fishing rods", hint: "One equipped at a time. Better rods get more bites and rarer fish at the yard pond." },
   { kind: "bait", title: "Bait", hint: "One per cast. Your best bait goes on the hook first." },
+  { kind: "tool", title: "Digging tools", hint: "Dig a tunnel from the loose floor tile in any cell. Your best tool is used automatically." },
 ];
 const EQUIPPABLE = new Set(["weapon", "armor", "rod"]);
 const BONUSES = [["strength", "Strength"], ["defense", "Defense"], ["speed", "Speed"], ["energy", "Energy"], ["heal", "Health"], ["luck", "Luck %"]];
@@ -23,6 +24,12 @@ function shopActions(item, owned) {
   const me = game.me;
   const equipped = me.weapon_id === item.id || me.armor_id === item.id || me.rod_id === item.id;
   if (me.level < item.min_level) return `<button class="primary" disabled>Buy</button><small>Unlocks at level ${item.min_level}</small>`;
+  if (item.kind === "tool") {
+    if (owned) return `<button class="secondary" disabled>Owned</button><small>Used automatically when you dig</small>`;
+    if (item.id === "keyring") return `<button class="secondary" disabled>Not for sale</button><small>Lift one off a guard</small>`;
+    return `<button class="primary" data-buy="${item.id}" ${me.cash < item.price ? "disabled" : ""}>Buy ${money(item.price)}</button>
+      <small>${me.cash < item.price ? `Need ${money(item.price - me.cash)} more` : "One per inmate"}</small>`;
+  }
   if (item.kind === "bait") {
     return `
       <div class="buy-use">

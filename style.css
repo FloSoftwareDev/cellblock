@@ -405,6 +405,28 @@ kbd { font: 700 12px var(--body); padding: 2px 6px; border: 1px solid currentCol
 .stats dt { font-size: 13px; }
 .stats dd { margin: 0; font-family: var(--stencil); font-size: 30px; }
 
+/* tunnel, heat and transitions */
+.hud-tunnel, .hud-run { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; font-size: 12px; color: var(--concrete-dim); }
+.hud-tunnel .hud-bar-track div { background: #a27a52; }
+.hud-run { grid-template-columns: auto 1fr auto; padding: 6px 8px; background: rgba(194, 65, 45, .2); color: var(--concrete); font-weight: 700; }
+.hud-run .hud-bar-track div { background: #e8402a; }
+.fx { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: #0b0f0d; animation: fx-in .6s ease-out; }
+.fx[hidden] { display: none; }
+.fx span { font-family: var(--stencil); font-weight: 900; font-size: clamp(28px, 6vw, 56px); color: var(--concrete); }
+@keyframes fx-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fx { animation: none; } }
+
+/* video poker */
+.poker { margin-bottom: 20px; }
+.poker-cards { flex-wrap: wrap; }
+.hold { display: grid; justify-items: center; gap: 4px; padding: 6px; background: none; border: 2px solid transparent; color: var(--concrete-dim); font-size: 12px; font-weight: 700; }
+button.hold:hover { border-color: var(--panel-line); }
+.hold.held { border-color: var(--orange); color: var(--orange); }
+.paytable summary { font-size: 14px; }
+.paytable dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 18px; margin: 8px 0 0; font-size: 13px; }
+.paytable dl div { display: flex; justify-content: space-between; }
+.paytable dd { margin: 0; font-weight: 700; }
+
 /* ---------- phones ---------- */
 
 @media (max-width: 760px) {
