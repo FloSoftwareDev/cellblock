@@ -296,6 +296,15 @@ summary { cursor: pointer; color: var(--concrete-dim); }
 .gang-submit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .gang-submit small { color: var(--concrete-dim); }
 .list-title { margin-bottom: 4px; }
+.gang-tag.unclaimed { border-color: var(--panel-line); color: var(--concrete-dim); min-width: 34px; text-align: center; }
+.row.held .row-main strong { color: var(--orange); }
+.bank { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 24px; padding: 18px 20px; margin: 16px 0 28px; background: var(--panel-deep); }
+.bank-total { display: grid; }
+.bank-total span { font-size: 14px; color: var(--concrete-dim); }
+.bank-total strong { font-family: var(--stencil); font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.bank-total .bank-earned { color: var(--good); font-weight: 700; margin-top: 4px; }
+.bank-move { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.bank small { grid-column: 1 / -1; color: var(--concrete-dim); }
 
 /* ---------- casino ---------- */
 
@@ -395,6 +404,8 @@ input[type=range] { accent-color: var(--orange); flex: 1; }
   .profile-card { grid-template-columns: 1fr; }
   .mugshot.small { border-right: 0; border-bottom: 6px solid var(--orange); min-height: 140px; }
   .gang-banner { align-items: flex-start; }
+  .bank { grid-template-columns: 1fr; }
+  .bank-move { justify-content: flex-start; }
   .signs button { font-size: 11px; }
   .lockdown-timer { font-size: 34px; }
   #toast { bottom: calc(var(--nav-h) + 12px); }
