@@ -306,6 +306,21 @@ summary { cursor: pointer; color: var(--concrete-dim); }
 .bank-move { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .bank small { grid-column: 1 / -1; color: var(--concrete-dim); }
 
+/* ---------- prison map ---------- */
+
+.map-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.map-head .hint { margin: 0; }
+.map-frame { background: var(--wall-deep); line-height: 0; }
+.map-frame canvas { display: block; touch-action: manipulation; cursor: pointer; }
+.map-frame canvas:focus-visible { outline-offset: -3px; }
+.map-lock { margin: 0 0 12px; padding: 10px 14px; font-weight: 700; background: var(--red-deep); color: #f3ddd6; }
+.map-lock.infirmary { background: #e9e6df; color: var(--ink); }
+.zone-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-height: 64px; padding: 10px 0; }
+.zone-prompt > span:first-child:not(.hint) { font-family: var(--stencil); font-weight: 900; font-size: 30px; line-height: 1; }
+.zone-prompt small { color: var(--concrete-dim); }
+.zone-prompt .hint { margin: 0; }
+.map-keys { margin: 0; font-size: 14px; }
+
 /* ---------- casino ---------- */
 
 .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px; }
@@ -430,7 +445,8 @@ input[type=range] { accent-color: var(--orange); flex: 1; }
   .gang-banner { align-items: flex-start; }
   .bank { grid-template-columns: 1fr; }
   .bank-move { justify-content: flex-start; }
-  .signs button { font-size: 11px; }
+  .signs button { font-size: 10px; }
+  .map-keys { display: none; }
   .lockdown-timer { font-size: 34px; }
   #toast { bottom: calc(var(--nav-h) + 12px); }
 }

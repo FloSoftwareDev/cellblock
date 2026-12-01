@@ -7,6 +7,12 @@ A browser game for the clan: do time, commit crimes, train, gear up, fight other
 - **Page:** a static site hosted on GitHub Pages. `app.js` is the shell, and each screen lives in `views/`.
 - **Server:** Supabase. Every game action is a database function in `supabase/migrations/`, so players can't change their own cash or stats from the browser.
 
+## The prison map
+
+The home screen is a top-down map of the prison (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Walk with the arrow keys or WASD, or click or tap where you want to go. Walk into a room (Gym, Commissary, Casino, the yard, the hustle board, the notice board or the gang wall) and press E or Enter to open it. Click another inmate to see their profile or attack them. Solitary and the infirmary lock you inside their rooms.
+
+Other players' positions travel over Supabase Realtime broadcast and presence, so nothing about movement is stored in the database. New chat messages appear as speech bubbles.
+
 ## Game rules
 
 - **Energy and health** refill every 5 minutes: +5 energy, +10% health.

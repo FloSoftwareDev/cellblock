@@ -3,6 +3,7 @@ import { GAME_NAME } from "./config.js";
 import { rpc, select } from "./api.js";
 import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, effectiveStats } from "./state.js";
 import { esc, money, timer, clock, act } from "./ui.js";
+import * as map from "./views/map.js";
 import * as yard from "./views/yard.js";
 import * as crimes from "./views/crimes.js";
 import * as gym from "./views/gym.js";
@@ -13,6 +14,7 @@ import * as gangs from "./views/gangs.js";
 import * as ranks from "./views/ranks.js";
 
 const SECTIONS = {
+  map: { label: "Prison", view: map, icon: "M3 3h18v18H3z M3 9h18 M9 9v12 M15 3v6" },
   yard: { label: "Yard", view: yard, icon: "M3 21V9l9-6 9 6v12h-6v-7H9v7z" },
   crimes: { label: "Crimes", view: crimes, icon: "M4 12l5-5 3 3 6-6 2 2-8 8-3-3-3 3z M4 18h16v2H4z" },
   gym: { label: "Gym", view: gym, icon: "M2 10h3V7h3v10H5v-3H2z M16 7h3v3h3v4h-3v3h-3z M8 11h8v2H8z" },
@@ -24,7 +26,7 @@ const SECTIONS = {
 };
 
 const app = document.getElementById("app");
-let section = "yard";
+let section = "map";
 
 // ---------- screens ----------
 
@@ -120,7 +122,7 @@ async function go(key) {
   for (const btn of app.querySelectorAll("[data-section]")) {
     btn.setAttribute("aria-current", btn.dataset.section === key ? "page" : "false");
   }
-  await SECTIONS[key].view.render(document.getElementById("view"), { go });
+  await SECTIONS[key].view.render(document.getElementById("view"), { go, openProfile });
 }
 
 function meter(label, value, max, cls, note = "") {
