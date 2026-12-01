@@ -122,9 +122,10 @@ async function train(stat) {
   } catch (err) {
     me.pose = null;
     toast(err.message, "bad");
+  } finally {
+    busy = false;
   }
   await refreshMe();
-  busy = false;
 }
 
 // Casts at the pond: the line goes out, and after a short wait the catch (or nothing) floats up.
@@ -146,9 +147,10 @@ async function fish(action) {
   } catch (err) {
     me.pose = null;
     toast(err.message, "bad");
+  } finally {
+    busy = false;
   }
   await refreshMe();
-  busy = false;
 }
 
 function guards(now) {
@@ -182,9 +184,10 @@ async function perform(poseKind, work) {
   } catch (err) {
     me.pose = null;
     toast(err.message, "bad");
+  } finally {
+    busy = false;
   }
   await refreshMe();
-  busy = false;
 }
 
 function dig() {
