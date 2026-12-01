@@ -3,18 +3,21 @@ import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
 import { W, H, SPAWN, LOCKUP_SPAWN, walkable, actionAt, findPath, nearestWalkable } from "../map/world.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, drawVignette, skinFor } from "../map/draw.js";
+import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
 // How close the camera is: bigger means larger, easier-to-read inmates and objects.
 const zoom = () => (window.innerWidth <= 760 ? 1.3 : 1.5);
 const BUBBLE_MS = 6000;
 const FLOAT_MS = 1400;
-const POSE_MS = { lift: 900, hurt: 1200 };
+const POSE_MS = { lift: 900, hurt: 1200, fish: 2200 };
+const RARITY_COLORS = ["#cfcbc2", "#8fc79b", "#7fc4ef", "#f2c14e"];
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
 let worldImage = null;
+let worldScale = 1; // device pixels per CSS pixel in worldImage
+let vignette = null;
 let me = null; // { x, y, fromX, fromY, t, facing, path, confinedTo, pose, poseUntil, bubble }
 const others = new Map(); // id -> same shape, plus name and tag
 let floats = []; // { id, text, color, start }
@@ -116,9 +119,34 @@ async function train(stat) {
   busy = false;
 }
 
+// Casts at the pond: the line goes out, and after a short wait the catch (or nothing) floats up.
+async function fish(action) {
+  busy = true;
+  const pond = action.prop;
+  me.facing = pond.x + pond.w / 2 < me.x ? "left" : "right";
+  pose(me, "fish");
+  emote(game.me.id, "fish");
+  const wait = new Promise((resolve) => setTimeout(resolve, 1300));
+  try {
+    const [r] = await Promise.all([rpc("go_fishing"), wait]);
+    if (r.caught) {
+      float(game.me.id, `${r.record ? "Record! " : ""}${r.fish} ${r.kg} kg`, RARITY_COLORS[r.rarity]);
+      toast(r.message, "good");
+    } else {
+      float(game.me.id, "Nothing bit", "#cfcbc2");
+    }
+  } catch (err) {
+    me.pose = null;
+    toast(err.message, "bad");
+  }
+  await refreshMe();
+  busy = false;
+}
+
 function useAction(action) {
   if (!action || busy) return;
   if (action.kind === "train") return train(action.stat);
+  if (action.kind === "fish") return fish(action);
   hooks.openPanel(action.panel);
 }
 
@@ -133,7 +161,7 @@ function renderAction() {
   box.innerHTML = `
     <span class="action-label">${esc(action.label)}</span>
     <button class="primary" id="actionBtn">${esc(action.verb)}</button>
-    ${action.kind === "train" ? "<small>5 energy</small>" : ""}
+    ${action.kind === "train" ? "<small>5 energy</small>" : action.kind === "fish" ? "<small>10 energy + bait</small>" : ""}
     <kbd>E</kbd>`;
   document.getElementById("actionBtn").onclick = () => useAction(actionAt(me.x, me.y));
 }
@@ -200,6 +228,7 @@ function sizeCanvas() {
   canvas.style.height = `${h}px`;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
+  vignette = renderVignette(canvas.width, canvas.height);
 }
 
 // The camera follows the player and never shows past the outer walls.
@@ -223,7 +252,12 @@ function draw() {
   // Snap to whole device pixels so the pre-rendered prison stays crisp while the camera moves.
   const ox = Math.round(cam.x * dpr * z) / (dpr * z);
   const oy = Math.round(cam.y * dpr * z) / (dpr * z);
-  ctx.drawImage(worldImage, -ox, -oy, W * TILE, H * TILE);
+  // Copy only the part of the prison that's on screen.
+  const sx = Math.max(0, ox);
+  const sy = Math.max(0, oy);
+  const sw = Math.min(W * TILE - sx, cam.vw - (sx - ox));
+  const sh = Math.min(H * TILE - sy, cam.vh - (sy - oy));
+  ctx.drawImage(worldImage, sx * worldScale, sy * worldScale, sw * worldScale, sh * worldScale, sx - ox, sy - oy, sw, sh);
 
   const now = Date.now();
   const step = Math.floor(now / 140) % 2 === 0;
@@ -246,8 +280,8 @@ function draw() {
     const who = personById(f.id);
     if (who) { const s = screen(at(who)); drawFloat(ctx, s.x, s.y, f.text, f.color, (now - f.start) / FLOAT_MS); }
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawVignette(ctx, cam.vw * z, cam.vh * z);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(vignette, 0, 0);
 }
 
 // ---------- input ----------
@@ -289,7 +323,10 @@ function onClick(e) {
 export async function start(container, appHooks) {
   hooks = appHooks;
   // Pre-render at the screen's pixel density (at least 2x) so nothing looks pixelated.
-  worldImage ??= await renderWorld(Math.max(2, Math.ceil((window.devicePixelRatio || 1) * zoom())));
+  if (!worldImage) {
+    worldScale = Math.min(3, Math.max(2, Math.ceil((window.devicePixelRatio || 1) * zoom())));
+    worldImage = await renderWorld(worldScale);
+  }
   placeMe(lockdown(game.me)?.kind ?? null);
   container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to. Click or tap to walk somewhere."></canvas>`;
   canvas = container.querySelector("canvas");

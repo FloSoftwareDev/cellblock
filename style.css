@@ -249,6 +249,32 @@ summary { cursor: pointer; color: var(--concrete-dim); }
 .bj-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .bj-actions small { color: var(--concrete-dim); }
 
+.roulette { grid-column: 1 / -1; }
+.roulette-body { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.roulette-controls { flex: 1; min-width: 240px; display: grid; gap: 10px; }
+.wheel-result {
+  flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--stencil); font-weight: 900; font-size: 44px; color: #f3f1ec;
+  border: 6px solid #b08b60; box-shadow: inset 0 0 0 3px rgba(0,0,0,.35);
+}
+.wheel-result.red { background: #b5302a; }
+.wheel-result.black { background: #1a1c1b; }
+.wheel-result.green { background: #1d6b42; }
+.wheel-result.idle { background: var(--panel); color: var(--concrete-dim); }
+
+/* fish tank */
+.tackle { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 16px 20px; margin-bottom: 24px; background: var(--panel-deep); }
+.tackle div { display: grid; }
+.tackle span { font-size: 13px; color: var(--concrete-dim); }
+.tackle .secondary { margin-left: auto; }
+.tank-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.tank-head h4 { margin: 0; }
+.rarity { flex: none; width: 92px; font-size: 12px; font-weight: 700; padding: 4px 6px; text-align: center; border: 2px solid; }
+.rarity.r0 { color: var(--concrete-dim); }
+.rarity.r1 { color: var(--good); }
+.rarity.r2 { color: #7fc4ef; }
+.rarity.r3 { color: #f2c14e; }
+
 .sell-form { background: var(--panel-deep); padding: 20px; display: grid; gap: 10px; margin-bottom: 24px; }
 .sell-form h4 { margin: 0; }
 .sell-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }

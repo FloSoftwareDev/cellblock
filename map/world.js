@@ -37,6 +37,7 @@ for (let c = 0; c < 4; c++) {
   tiles[5][x + 1] = T.DOOR;
 }
 room("corridor", 1, 6, 19, 3, T.FLOOR);
+prop("tank", 16, 8, 2, 1);
 prop("board", 8, 5, 4, 1);
 tiles[5][8] = T.WALL; tiles[5][9] = T.WALL; tiles[5][10] = T.WALL; tiles[5][11] = T.WALL;
 
@@ -49,6 +50,7 @@ prop("hoop", 37, 5, 1, 2);
 prop("bench", 24, 8, 3, 1);
 prop("bench", 31, 8, 3, 1);
 prop("graffiti", 23, 0, 6, 1);
+prop("pond", 22, 3, 5, 4); // the old fire-water reservoir, good for fishing
 
 // Hallway linking everything.
 room("hall", 1, 12, 38, 2, T.FLOOR);
@@ -100,6 +102,8 @@ const ACTIONS = {
   slots: { label: "Slot machine", verb: "Play", kind: "panel", panel: "casino" },
   noticeboard: { label: "Notice board", verb: "Read rankings", kind: "panel", panel: "ranks" },
   graffiti: { label: "Gang wall", verb: "Gangs", kind: "panel", panel: "gangs" },
+  pond: { label: "Fishing pond", verb: "Cast a line", kind: "fish" },
+  tank: { label: "Fish tank", verb: "Your catch", kind: "panel", panel: "fishing" },
 };
 
 // Spawn in the corridor outside your cell.

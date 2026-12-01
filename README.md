@@ -13,6 +13,7 @@ The whole game is a top-down prison (`views/map.js`, with the layout in `map/wor
 
 - **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed, right on the map.
 - **Hustle board** (cell block): crimes. **Commissary counter:** shop and market. **Card tables and slot machines:** the casino. **Notice board** (hall): rankings. **Gang wall** (yard): gangs.
+- **Fishing pond** (yard): cast a line with a rod and bait from the commissary. Your catch goes to the **fish tank** in the cell block corridor, where you sell it and see the record board.
 - **Other inmates:** click one to see their profile and attack. The fight plays out on the map.
 
 Chat, your gang and the daily ration are buttons on screen. Solitary and the infirmary lock you inside their rooms; the pay button on your stats card gets you out early.
@@ -28,10 +29,15 @@ Other players' positions and animations travel over Supabase Realtime broadcast 
 - **Fights** cost 10 energy. The faster fighter swings first, strength sets damage, defense reduces it and speed helps dodge. The loser hands over 10% of their cash and spends 15 minutes in the infirmary. You can't attack your own gang.
 - **Getting out early:** bribe a guard (solitary) or pay the medic (infirmary) for minutes left × level × $40.
 - **Daily ration:** every 20 hours, $250 + $50 per level and +50 energy.
-- **Casino:** slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). Both return a bit under 100% on average.
+- **Casino:** blackjack (3:2, dealer stands on 17), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
+- **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod and bait luck raise the bite chance and the odds of rare fish. Nine fish across four rarities, each with a random weight; heavier fish are worth more.
 - **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded.
 - **Yard chat:** live chat for everyone, at most one message every 3 seconds.
 - **Levels:** each level needs level × 100 xp and adds 5 max energy and 10 max health.
+
+## Discord bot merger
+
+Every player has a `discord_id` (their Discord user id, from the login), so the game's players can later be matched to the clan bot's users for a shared economy.
 
 ## Changing the database
 

@@ -9,9 +9,10 @@ import * as commissary from "./views/commissary.js";
 import * as casino from "./views/casino.js";
 import * as gangs from "./views/gangs.js";
 import * as ranks from "./views/ranks.js";
+import * as fishing from "./views/fishing.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -45,7 +46,8 @@ function renderShell() {
     <div id="welcome" class="welcome-tip" hidden>
       <h4>Welcome to the block</h4>
       <p>Walk with the arrow keys or WASD, or tap where you want to go. Stand next to something and press <kbd>E</kbd> to use it:
-        train at the gym equipment, take jobs at the hustle board in the cell block, shop at the commissary counter, gamble at the casino tables.
+        train at the gym equipment, take jobs at the hustle board in the cell block, shop at the commissary counter, gamble at the casino tables,
+        or fish in the yard pond.
         Click another inmate to size them up or start a fight.</p>
       <button class="secondary" id="welcomeClose">Got it</button>
     </div>

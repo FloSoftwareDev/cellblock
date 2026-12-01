@@ -17,6 +17,36 @@ let slotsOut = "";
 let diceOut = "";
 let under = 50;
 let finishedHand = null;
+let lastSpin = null;
+let rouletteKind = "red";
+
+const ROULETTE_BETS = {
+  red: "Red (pays 1 to 1)", black: "Black (pays 1 to 1)", odd: "Odd (pays 1 to 1)", even: "Even (pays 1 to 1)",
+  low: "1 to 18 (pays 1 to 1)", high: "19 to 36 (pays 1 to 1)", dozen: "A dozen (pays 2 to 1)", number: "One number (pays 35 to 1)",
+};
+
+function rouletteTable() {
+  const needsPick = rouletteKind === "dozen" || rouletteKind === "number";
+  return `
+    <form class="table roulette" id="roulette">
+      <h4>Roulette</h4>
+      <p class="hint">European wheel with a single zero.</p>
+      <div class="roulette-body">
+        <div class="wheel-result ${lastSpin ? lastSpin.color : "idle"}" aria-live="polite">${lastSpin ? lastSpin.spin : "?"}</div>
+        <div class="roulette-controls">
+          <div class="bet"><label for="rouletteKind">Bet on</label>
+            <select id="rouletteKind" name="kind">${Object.entries(ROULETTE_BETS).map(([k, label]) =>
+              `<option value="${k}" ${k === rouletteKind ? "selected" : ""}>${label}</option>`).join("")}</select></div>
+          ${needsPick ? `<div class="bet"><label for="roulettePick">${rouletteKind === "dozen" ? "Dozen (1-3)" : "Number (0-36)"}</label>
+            <input id="roulettePick" name="pick" type="number" min="${rouletteKind === "dozen" ? 1 : 0}" max="${rouletteKind === "dozen" ? 3 : 36}" value="${rouletteKind === "dozen" ? 1 : 17}"></div>` : ""}
+          <div class="bet"><label for="rouletteBet">Bet</label><input id="rouletteBet" type="number" min="1" max="${game.me.cash}" value="10" name="bet"></div>
+          <button class="primary">Spin</button>
+        </div>
+      </div>
+      <p class="outcome ${lastSpin ? (lastSpin.net > 0 ? "won" : "lost") : ""}">${lastSpin
+        ? `${lastSpin.spin} ${lastSpin.color}. ${lastSpin.net > 0 ? `You won ${money(lastSpin.net)}` : `You lost ${money(-lastSpin.net)}`}` : ""}</p>
+    </form>`;
+}
 
 function card(c) {
   const suit = Math.floor(c / 13);
@@ -61,14 +91,15 @@ function blackjackTable(live) {
 export async function render(view) {
   const lock = lockdown(game.me);
   if (lock) {
-    view.innerHTML = `${sectionHeader("Casino", "Blackjack, slots and dice, cash only.")}${lockdownPanel(lock)}`;
+    view.innerHTML = `${sectionHeader("Casino", "Blackjack, roulette, slots and dice, cash only.")}${lockdownPanel(lock)}`;
     return;
   }
   const live = await rpc("blackjack_state");
   view.innerHTML = `
-    ${sectionHeader("Casino", "Blackjack, slots and dice, cash only. On average the house keeps about 5%.")}
+    ${sectionHeader("Casino", "Blackjack, roulette, slots and dice, cash only. On average the house keeps a few percent.")}
     ${blackjackTable(live)}
     <div class="tables">
+      ${rouletteTable()}
       <form class="table" id="slots">
         <h4>Slots</h4>
         <div class="reels" aria-live="polite">${reels.map((s) => `<span>${REELS[s]}</span>`).join("")}</div>
@@ -96,6 +127,16 @@ export async function render(view) {
       : rpc(move === "hit" ? "blackjack_hit" : "blackjack_stand"));
     if (r?.finished) finishedHand = r;
     else if (r) finishedHand = null;
+    await render(view);
+  };
+
+  const roulette = view.querySelector("#roulette");
+  roulette.kind.onchange = () => { rouletteKind = roulette.kind.value; render(view); };
+  roulette.onsubmit = async (e) => {
+    e.preventDefault();
+    const pick = roulette.pick ? Number(roulette.pick.value) : null;
+    const r = await act(e.submitter, () => rpc("play_roulette", { bet: Number(roulette.bet.value), bet_kind: rouletteKind, pick }));
+    if (r) lastSpin = r;
     await render(view);
   };
 

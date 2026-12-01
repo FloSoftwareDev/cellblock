@@ -7,8 +7,11 @@ const GROUPS = [
   { kind: "armor", title: "Armor", hint: "One equipped at a time. Adds to your defense in fights." },
   { kind: "food", title: "Food", hint: "Restores energy. Works even in solitary." },
   { kind: "medical", title: "Medical", hint: "Restores health. Works even in the infirmary." },
+  { kind: "rod", title: "Fishing rods", hint: "One equipped at a time. Better rods get more bites and rarer fish at the yard pond." },
+  { kind: "bait", title: "Bait", hint: "One per cast. Your best bait goes on the hook first." },
 ];
-const BONUSES = [["strength", "Strength"], ["defense", "Defense"], ["speed", "Speed"], ["energy", "Energy"], ["heal", "Health"]];
+const EQUIPPABLE = new Set(["weapon", "armor", "rod"]);
+const BONUSES = [["strength", "Strength"], ["defense", "Defense"], ["speed", "Speed"], ["energy", "Energy"], ["heal", "Health"], ["luck", "Luck %"]];
 let mode = "shop";
 let last = null;
 
@@ -18,9 +21,17 @@ function bonusFacts(item) {
 
 function shopActions(item, owned) {
   const me = game.me;
-  const equipped = me.weapon_id === item.id || me.armor_id === item.id;
+  const equipped = me.weapon_id === item.id || me.armor_id === item.id || me.rod_id === item.id;
   if (me.level < item.min_level) return `<button class="primary" disabled>Buy</button><small>Unlocks at level ${item.min_level}</small>`;
-  if (item.kind === "weapon" || item.kind === "armor") {
+  if (item.kind === "bait") {
+    return `
+      <div class="buy-use">
+        <button class="secondary" data-buy="${item.id}" data-qty="10" ${me.cash < item.price * 10 ? "disabled" : ""}>Buy 10, ${money(item.price * 10)}</button>
+        <button class="primary" data-buy="${item.id}" ${me.cash < item.price ? "disabled" : ""}>Buy ${money(item.price)}</button>
+      </div>
+      <small>You have ${owned}</small>`;
+  }
+  if (EQUIPPABLE.has(item.kind)) {
     if (owned) return `<button class="${equipped ? "secondary" : "primary"}" data-equip="${item.id}">${equipped ? "Take off" : "Equip"}</button>
       <small>${equipped ? "Equipped" : "Owned"}</small>`;
     return `<button class="primary" data-buy="${item.id}" ${me.cash < item.price ? "disabled" : ""}>Buy ${money(item.price)}</button>
@@ -53,7 +64,7 @@ function shopHtml(items, owned) {
 
 function buyReason(listing, item, owned) {
   if (game.me.level < item.min_level) return `Needs level ${item.min_level}`;
-  if ((item.kind === "weapon" || item.kind === "armor") && owned[item.id]) return "You already own one";
+  if (EQUIPPABLE.has(item.kind) && owned[item.id]) return "You already own one";
   if (game.me.cash < listing.price) return `Need ${money(listing.price - game.me.cash)} more`;
   return "";
 }
@@ -61,7 +72,7 @@ function buyReason(listing, item, owned) {
 function marketHtml(items, owned, listings) {
   const mine = listings.filter((l) => l.seller_id === game.me.id);
   const theirs = listings.filter((l) => l.seller_id !== game.me.id);
-  const sellable = Object.entries(owned).filter(([id, qty]) => qty > 0 && id !== game.me.weapon_id && id !== game.me.armor_id);
+  const sellable = Object.entries(owned).filter(([id, qty]) => qty > 0 && id !== game.me.weapon_id && id !== game.me.armor_id && id !== game.me.rod_id);
   return `
     <form class="sell-form" id="sellForm">
       <h4>Sell an item</h4>
@@ -131,7 +142,7 @@ export async function render(view) {
   for (const btn of view.querySelectorAll("[data-mode]")) {
     btn.onclick = () => { mode = btn.dataset.mode; last = null; render(view); };
   }
-  for (const btn of view.querySelectorAll("[data-buy]")) btn.onclick = run(btn, "buy_item", { item_id: btn.dataset.buy, qty: 1 });
+  for (const btn of view.querySelectorAll("[data-buy]")) btn.onclick = run(btn, "buy_item", { item_id: btn.dataset.buy, qty: Number(btn.dataset.qty ?? 1) });
   for (const btn of view.querySelectorAll("[data-equip]")) btn.onclick = run(btn, "equip_item", { item_id: btn.dataset.equip });
   for (const btn of view.querySelectorAll("[data-use]")) btn.onclick = run(btn, "use_item", { item_id: btn.dataset.use });
   for (const btn of view.querySelectorAll("[data-buy-listing]")) btn.onclick = run(btn, "buy_listing", { listing_id: Number(btn.dataset.buyListing) });

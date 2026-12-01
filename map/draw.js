@@ -341,6 +341,67 @@ const PROP = {
     for (let i = 0; i < 3; i++) fillRR(ctx, x + 9 + i * 17, y + 8, 12, 11, 2, vgrad(ctx, y + 8, y + 19, "#fbf9f4", "#d6d2c8"));
     fillRR(ctx, x + 8, y + 23, w - 16, 3, 1.5, "#f2c14e");
   },
+  pond(ctx, x, y, w, h) {
+    // stone rim
+    dropShadow(ctx, x - 2, y - 2, w + 4, h + 4, 18);
+    fillRR(ctx, x - 3, y - 3, w + 6, h + 6, 20, vgrad(ctx, y - 3, y + h + 3, "#9aa29b", "#6f7771"));
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      ctx.fillStyle = i % 2 ? "rgba(0,0,0,.12)" : "rgba(255,255,255,.08)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2 + Math.cos(a) * (w / 2 + 0.5), y + h / 2 + Math.sin(a) * (h / 2 + 0.5), 5, 3.5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // deep water fading to the shallows
+    const water = ctx.createRadialGradient(x + w / 2, y + h / 2, 4, x + w / 2, y + h / 2, Math.max(w, h) / 1.6);
+    water.addColorStop(0, "#1d4f5c");
+    water.addColorStop(0.7, "#2f6f7a");
+    water.addColorStop(1, "#4b8a89");
+    fillRR(ctx, x + 3, y + 3, w - 6, h - 6, 16, water);
+    // ripples and lily pads
+    ctx.strokeStyle = "rgba(220,240,240,.28)";
+    ctx.lineWidth = 1.2;
+    for (const [rx, ry, rw] of [[0.3, 0.35, 18], [0.65, 0.6, 24], [0.45, 0.78, 12]]) {
+      ctx.beginPath();
+      ctx.ellipse(x + w * rx, y + h * ry, rw, rw * 0.35, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (const [lx, ly] of [[0.18, 0.7], [0.8, 0.25], [0.72, 0.82]]) {
+      ctx.fillStyle = "#4f7a3c";
+      ctx.beginPath();
+      ctx.arc(x + w * lx, y + h * ly, 6, 0.4, Math.PI * 2);
+      ctx.lineTo(x + w * lx, y + h * ly);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(255,255,255,.18)";
+    fillRR(ctx, x + 10, y + 8, w * 0.35, 3, 1.5, ctx.fillStyle);
+  },
+  tank(ctx, x, y, w) {
+    dropShadow(ctx, x + 2, y + 4, w - 4, 26, 4);
+    fillRR(ctx, x + 2, y + 22, w - 4, 8, 2, "#3b3029");
+    const glass = ctx.createLinearGradient(0, y + 2, 0, y + 23);
+    glass.addColorStop(0, "#7fc4cf");
+    glass.addColorStop(1, "#2c7a8a");
+    fillRR(ctx, x + 3, y + 2, w - 6, 21, 3, glass);
+    ctx.fillStyle = "#c9b98f";
+    ctx.fillRect(x + 4, y + 19, w - 8, 3);
+    for (const [fx, fy, col, dir] of [[0.3, 0.45, "#f2a33a", 1], [0.65, 0.3, "#e8661f", -1], [0.55, 0.62, "#f3f1ec", 1]]) {
+      const cx = x + w * fx;
+      const cy = y + 2 + 21 * fy;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 4, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx - 4 * dir, cy);
+      ctx.lineTo(cx - 7 * dir, cy - 2.5);
+      ctx.lineTo(cx - 7 * dir, cy + 2.5);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.fillRect(x + 6, y + 4, 2, 14);
+    fillRR(ctx, x + 2, y + 1, w - 4, 3, 1.5, "#2a2420");
+  },
   bed(ctx, x, y, w, h) {
     dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 5);
     fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 5, vgrad(ctx, y, y + h, "#c3cbc7", "#9ea7a3"));
@@ -412,13 +473,18 @@ export async function renderWorld(scale) {
   return canvas;
 }
 
-// A soft vignette over the whole view, drawn every frame on top of the world.
-export function drawVignette(ctx, w, h) {
+// A soft vignette for a view of w x h device pixels, rendered once and stamped on every frame.
+export function renderVignette(w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
   const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
   g.addColorStop(0, "rgba(10,16,13,0)");
   g.addColorStop(1, "rgba(10,16,13,.45)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+  return canvas;
 }
 
 // ---------- inmates ----------
@@ -453,18 +519,59 @@ export function drawInmate(ctx, x, y, { facing, step, skin, you, pose, phase = 0
     return;
   }
   drawBody(ctx, x, y, { facing, step, skin, you, lift: pose === "lift" ? Math.abs(Math.sin(phase * Math.PI * 2)) : null });
+  if (pose === "fish") drawRod(ctx, x, y, facing, phase);
+}
+
+// A rod held out in front, with the line dropping to a bobbing float.
+function drawRod(ctx, x, y, facing, phase) {
+  const dir = facing === "left" ? -1 : 1;
+  const hand = { x: x + TILE / 2 + 9 * dir, y: y + TILE - 14 };
+  const tip = { x: hand.x + 22 * dir, y: hand.y - 22 };
+  const bob = Math.sin(phase * Math.PI * 4) * 1.5;
+  const float = { x: tip.x + 8 * dir, y: hand.y + 6 + bob };
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#6b4a2b";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(hand.x, hand.y);
+  ctx.lineTo(tip.x, tip.y);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(240,240,235,.75)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(tip.x, tip.y);
+  ctx.quadraticCurveTo(tip.x + 6 * dir, (tip.y + float.y) / 2, float.x, float.y);
+  ctx.stroke();
+  ctx.fillStyle = C.red;
+  ctx.beginPath();
+  ctx.arc(float.x, float.y, 2.6, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = "#f3f1ec";
+  ctx.beginPath();
+  ctx.arc(float.x, float.y, 2.6, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(220,240,240,.5)";
+  ctx.beginPath();
+  ctx.ellipse(float.x, float.y + 2.5, 5 + bob, 1.6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawBody(ctx, x, y, { facing, step, skin, you, lift, hurt }) {
   const cx = x + TILE / 2;
   const feet = y + TILE - 3;
 
-  // ground shadow and your selection ring
+  // ground shadow (a soft radial fade, much cheaper than a blur filter) and your selection ring
   ctx.save();
-  ctx.fillStyle = "rgba(0,0,0,.3)";
-  ctx.filter = "blur(1.5px)";
+  ctx.translate(cx, feet + 1);
+  ctx.scale(1, 0.36);
+  const shadow = ctx.createRadialGradient(0, 0, 2, 0, 0, 12);
+  shadow.addColorStop(0, "rgba(0,0,0,.38)");
+  shadow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = shadow;
   ctx.beginPath();
-  ctx.ellipse(cx, feet + 1, 10, 3.6, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   if (you) {
