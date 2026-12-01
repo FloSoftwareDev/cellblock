@@ -1,4 +1,5 @@
--- Cellblock database, migration 9: digging a tunnel, escaping, life on the outside, and naps in your cell.
+-- Cellblock database, migration 9: digging a tunnel, escaping, life on the outside, naps, pickpocketing,
+-- doubling down in blackjack, and video poker.
 
 alter table public.players
   add column escaped_at timestamptz,          -- set while you're on the run outside the walls
@@ -279,10 +280,119 @@ begin
     'message', format('You caught a %s! %s kg, worth $%s.', f.name, kg, value));
 end $$;
 
+
+-- ---------- blackjack: doubling down ----------
+
+-- Only on your first two cards: the bet doubles, you take exactly one more card, and the hand settles.
+create function public.blackjack_double() returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  h public.blackjack_hands;
+  p public.players := private.me();
+begin
+  select * into h from public.blackjack_hands where player_id = p.id for update;
+  if not found then raise exception 'Deal a hand first'; end if;
+  if array_length(h.player_cards, 1) <> 2 then raise exception 'You can only double down on your first two cards'; end if;
+  if p.cash < h.bet then raise exception 'Doubling needs another %', '$' || h.bet; end if;
+  update public.players set cash = cash - h.bet where id = p.id;
+  update public.blackjack_hands set bet = bet * 2, player_cards = player_cards || deck[1], deck = deck[2:]
+    where player_id = p.id returning * into h;
+  return private.settle(h);
+end $$;
+
+-- ---------- video poker (Jacks or Better) ----------
+
+create table public.poker_hands (
+  player_id uuid primary key references public.players (id) on delete cascade,
+  bet bigint not null check (bet > 0),
+  deck int[] not null,
+  cards int[] not null
+);
+alter table public.poker_hands enable row level security;
+-- No select policy: the deck stays hidden.
+
+-- Names a five-card hand and its payout (total returned, times the bet). Cards are 0-51: rank card % 13 (0 = ace), suit card / 13.
+create function private.poker_rank(cards int[], out hand text, out mult int)
+language plpgsql immutable set search_path = '' as $$
+declare
+  ranks int[];
+  counts int[];
+  flush boolean;
+  straight boolean;
+  royal boolean;
+  high_pair boolean;
+begin
+  select array_agg(c % 13 order by c % 13) into ranks from unnest(cards) c;
+  select array_agg(n order by n desc), bool_or(n = 2 and (r = 0 or r >= 10)) into counts, high_pair
+    from (select c % 13 as r, count(*)::int as n from unnest(cards) c group by c % 13) g;
+  flush := (select count(distinct c / 13) = 1 from unnest(cards) c);
+  royal := ranks = array[0, 9, 10, 11, 12];
+  straight := array_length(counts, 1) = 5 and (ranks[5] - ranks[1] = 4 or royal);
+  if straight and flush and royal then hand := 'Royal flush'; mult := 250;
+  elsif straight and flush then hand := 'Straight flush'; mult := 50;
+  elsif counts[1] = 4 then hand := 'Four of a kind'; mult := 25;
+  elsif counts[1] = 3 and counts[2] = 2 then hand := 'Full house'; mult := 9;
+  elsif flush then hand := 'Flush'; mult := 6;
+  elsif straight then hand := 'Straight'; mult := 4;
+  elsif counts[1] = 3 then hand := 'Three of a kind'; mult := 3;
+  elsif counts[1] = 2 and counts[2] = 2 then hand := 'Two pair'; mult := 2;
+  elsif high_pair then hand := 'Jacks or better'; mult := 1;
+  else hand := 'Nothing'; mult := 0;
+  end if;
+end $$;
+
+create function public.poker_state() returns json
+language sql security definer set search_path = '' as $$
+  select json_build_object('bet', h.bet, 'cards', h.cards) from public.poker_hands h where h.player_id = auth.uid();
+$$;
+
+create function public.poker_deal(bet bigint) returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  p public.players := private.me();
+  deck int[];
+begin
+  perform private.require_free(p);
+  perform private.require_bet(p, bet);
+  if exists (select 1 from public.poker_hands where player_id = p.id) then raise exception 'Finish your current hand first'; end if;
+  select array_agg(c order by random()) into deck from generate_series(0, 51) c;
+  update public.players set cash = cash - bet where id = p.id;
+  insert into public.poker_hands values (p.id, bet, deck[6:], deck[1:5]);
+  return json_build_object('bet', bet, 'cards', deck[1:5]);
+end $$;
+
+-- holds: five booleans, true for each card you keep. The rest are replaced, then the hand pays out.
+create function public.poker_draw(holds boolean[]) returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  h public.poker_hands;
+  final int[] := '{}';
+  next_card int := 1;
+  r record;
+  payout bigint;
+begin
+  select * into h from public.poker_hands where player_id = auth.uid() for update;
+  if not found then raise exception 'Deal a hand first'; end if;
+  if holds is null or array_length(holds, 1) <> 5 then raise exception 'Choose which of the five cards to hold'; end if;
+  for i in 1..5 loop
+    if holds[i] then final := final || h.cards[i];
+    else final := final || h.deck[next_card]; next_card := next_card + 1;
+    end if;
+  end loop;
+  select * into r from private.poker_rank(final);
+  payout := h.bet * r.mult;
+  update public.players set cash = cash + payout where id = h.player_id;
+  delete from public.poker_hands where player_id = h.player_id;
+  if payout > h.bet then perform private.log(h.player_id, format('Poker: %s, won $%s.', lower(r.hand), payout - h.bet)); end if;
+  return json_build_object('cards', final, 'hand', r.hand, 'mult', r.mult, 'payout', payout, 'net', payout - h.bet);
+end $$;
+
 -- ---------- permissions ----------
 
 revoke execute on all functions in schema private from public, anon, authenticated;
 revoke execute on function public.nap, public.dig_tunnel, public.escape_prison, public.return_to_prison, public.outside_job,
-  public.pickpocket, public.pickpocket_guard from public, anon;
+  public.pickpocket, public.pickpocket_guard, public.blackjack_double, public.poker_state, public.poker_deal, public.poker_draw
+  from public, anon;
 grant execute on function public.nap, public.dig_tunnel, public.escape_prison, public.return_to_prison, public.outside_job,
-  public.pickpocket, public.pickpocket_guard to authenticated;
+  public.pickpocket, public.pickpocket_guard, public.blackjack_double, public.poker_state, public.poker_deal, public.poker_draw
+  to authenticated;
