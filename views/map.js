@@ -4,7 +4,7 @@ import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
 import { W, H, rooms, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
 import { weatherAt } from "../map/weather.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCop } from "../map/draw.js";
+import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCar } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
 // How close the camera is: bigger means larger, easier-to-read inmates and objects.
@@ -15,7 +15,8 @@ const POSE_MS = { lift: 900, hurt: 1200, fish: 2200 };
 const RARITY_COLORS = ["#cfcbc2", "#8fc79b", "#7fc4ef", "#f2c14e"];
 const GUARD_SIGHT = 3; // tiles: you can't dig with a guard this close
 const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", nap: "+25% health and energy", pick: "5 energy", "pick-guard": "5 energy",
-  diner: "+40 energy", heist: "30 energy, risky", work: "10 energy" };
+  diner: "+40 energy", hotdog: "+15 energy", fountain: "2% chance of $250", hoops: "5 energy", dumpster: "5 energy",
+  heist: "30 energy, risky", work: "10 energy" };
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
@@ -211,15 +212,22 @@ function dig() {
 }
 
 function arrested(message) {
-  return transition("Sirens. A patrol car pulls up...", async () => { toast(message, "bad"); });
+  return transition("The alarm goes off...", async () => { toast(message, "bad"); });
 }
 
-function cityJob(job) {
-  return perform(null, async () => {
-    const r = await rpc("city_job", { job });
+// Floating text over the player for each kind of city action.
+const CITY_FLOATS = {
+  fountain: (r) => r.win ? ["+$" + r.win, "#8fc79b"] : ["Splash", "#cfcbc2"],
+  hoops: (r) => r.scored ? ["Swish! +1 Speed", "#e8661f"] : ["Brick", "#cfcbc2"],
+  dumpster: (r) => r.found === "cash" ? ["+$" + r.cash, "#8fc79b"] : r.found === "bait" ? ["+3 bread", "#cfcbc2"] : ["Junk", "#cfcbc2"],
+};
+
+function cityAction(action) {
+  return perform(action === "hoops" || action === "dumpster" ? "lift" : null, async () => {
+    const r = await rpc("city_action", { action });
     if (r.caught) return arrested(r.message);
     toast(r.message, "good");
-    if (r.heat) float(game.me.id, "Wanted!", "#f0a090");
+    if (CITY_FLOATS[action]) float(game.me.id, ...CITY_FLOATS[action](r));
   });
 }
 
@@ -230,7 +238,6 @@ function workShift(job) {
   }
   return perform("lift", async () => {
     const r = await rpc("work_shift");
-    if (r.caught) return arrested(r.message);
     toast(r.message, "good");
     float(game.me.id, "+$" + r.pay, "#8fc79b");
   });
@@ -239,7 +246,6 @@ function workShift(job) {
 function pickpocket(targetId) {
   return perform(null, async () => {
     const r = targetId === "guard" ? await rpc("pickpocket_guard") : await rpc("pickpocket", { target_id: targetId });
-    if (r.caught) return arrested(r.message);
     if (r.success) float(game.me.id, r.keys ? "+$" + r.cash + " and keys!" : "+$" + r.cash, "#8fc79b");
     else toast(r.message, "bad");
   });
@@ -252,7 +258,7 @@ function useAction(action) {
   if (action.kind === "nap") return perform(null, async () => { toast((await rpc("nap")).message, "good"); });
   if (action.kind === "dig") return dig();
   if (action.kind === "escape") return transition("Crawling through the tunnel...", async () => { toast((await rpc("escape_prison")).message, "good"); });
-  if (action.kind === "city") return cityJob(action.job);
+  if (action.kind === "city") return cityAction(action.action);
   if (action.kind === "work") return workShift(action.job);
   if (action.kind === "pick" || action.kind === "pick-guard") return pickpocket(action.target);
   hooks.openPanel(action.panel);
@@ -283,7 +289,7 @@ function renderAction() {
   box.innerHTML = `
     <span class="action-label">${esc(action.label)}</span>
     <button class="primary" id="actionBtn">${esc(action.verb)}</button>
-    ${COSTS[action.job ?? action.kind] ? "<small>" + COSTS[action.job ?? action.kind] + "</small>" : ""}
+    ${COSTS[action.action ?? action.kind] ? "<small>" + COSTS[action.action ?? action.kind] + "</small>" : ""}
     <kbd>E</kbd>`;
   document.getElementById("actionBtn").onclick = () => useAction(currentAction());
 }
@@ -389,7 +395,7 @@ function draw() {
     const gy = g.y * TILE - oy;
     if (gx < -80 || gy < -80 || gx > cam.vw + 80 || gy > cam.vh + 80) continue;
     if (pt.kind === "guard") drawGuard(ctx, gx, gy, g.facing, (now % 1000) / 1000);
-    else drawCop(ctx, gx, gy, g.facing, (now % 1000) / 1000);
+    else drawCar(ctx, gx, gy, g.facing, pt.color);
   }
   const people = [...others.entries()].map(([id, o]) => ({ id, o, p: at(o) }));
   people.push({ id: game.me.id, o: me, p: pos, you: true });
@@ -479,7 +485,7 @@ function drawMinimap(ctx, now) {
     ctx.arc(px, py, r * dpr, 0, Math.PI * 2);
     ctx.fill();
   };
-  for (const pt of PATROLS) { const g = patrolPosition(pt, now); dot(g.x, g.y, pt.kind === "guard" ? "#7fa8ef" : "#f06b5a", 3); }
+  for (const pt of PATROLS) { const g = patrolPosition(pt, now); dot(g.x, g.y, pt.kind === "guard" ? "#7fa8ef" : pt.color, 3); }
   for (const o of others.values()) { const q = at(o); dot(q.x, q.y, "#f4f1ea", 3); }
   const mine = at(me);
   dot(mine.x, mine.y, "#1c2e27", 5.5);

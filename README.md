@@ -9,12 +9,14 @@ A browser game for the clan: roam the city, work a job, commit crimes, train, ge
 
 ## The city
 
-The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into nine blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. A minimap in the corner (M toggles it, desktop only by default) shows the police, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
+The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into nine blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. Cars drive the roads. A minimap in the corner (M toggles it, desktop only by default) shows traffic, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
 
 - **Apartments:** where you start. The beds take a nap (+25% health and energy, every 30 minutes).
 - **City hall:** the job desk (jobs) and the notice board (rankings). **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
 - **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed.
-- **Store counter:** shop and market. **Casino:** card tables and slot machines. **Diner:** a meal for energy. **Bank:** rob the vault (level 5+).
+- **Store counter:** shop and market. **Casino:** card tables and slot machines. **Diner:** a meal for energy. **Bank:** the teller keeps your money safe; or rob the vault (level 5+).
+- **Park:** a hot dog stand, a wishing fountain and a basketball hoop.
+- **Dumpsters** in the alley: search them for cash or bait.
 - **Alley:** the fixer's board (crimes) and the gang wall (gangs).
 - **Lake:** cast a line with a rod and bait from the store. Your catch goes to the **fish tanks** in the aquarium in the park, where you sell it and see the record board.
 - **Other players:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
@@ -38,8 +40,9 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Fights** cost 10 energy. The faster fighter swings first, strength sets damage, defense reduces it and speed helps dodge. The loser hands over 10% of their cash and spends 15 minutes in hospital. You can't attack your own gang.
 - **Getting out early:** post bail (jail) or pay the hospital for minutes left × level × $40.
 - **Daily bonus:** every 20 hours, $250 + $50 per level and +50 energy.
-- **Bank heist:** level 5+, 30 energy. Success (40%, +2% per level above 5, at most 75%) pays $4,000–15,000 and makes you wanted (+30). Failure: 45 minutes in jail and 10% of your cash confiscated.
-- **Wanted:** breaking out of jail sets it to 40 and a heist adds 30. It fades 20 points an hour. While you're wanted, every crime, job, shift, meal or pickpocket has a wanted/2 % chance the police grab you first: 45 minutes in jail and 10% of your cash.
+- **Bank heist:** level 5+, 30 energy. Success (40%, +2% per level above 5, at most 75%) pays $4,000–15,000. Failure: 45 minutes in jail and 10% of your cash confiscated.
+- **Bank account:** deposit and withdraw at the bank teller. Money in the bank can't be lost in a fight, to a pickpocket or to the police.
+- **Around town:** hot dog $25 for +15 energy; diner $60 for +40 energy; wishing fountain $10 (2% chance of $250, 10% of $30); basketball 5 energy (60% to score, +1 speed); dumpster 5 energy once every 10 minutes ($5–40, 3 bread crumbs, or junk).
 - **Casino:** blackjack (3:2, dealer stands on 17, double down on your first two cards), video poker (Jacks or Better, royal flush pays 250×), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
 - **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod, bait and weather luck (cloudy +5, fog +10, rain +15, storm +35) raise the bite chance and the odds of rare fish. Nine fish across four rarities, each with a random weight; heavier fish are worth more.
 - **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the store; a keyring lifted off the jail guard digs fastest. Only from your jail cell. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 more minutes inside and the tunnel loses 25%.
@@ -51,7 +54,7 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 
 ## Admin panel
 
-Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) can give or take cash from one player or give cash to everyone, release players from jail or hospital (and clear their wanted level), refill energy and health, make or remove admins, and open or close the casino and set its minimum and maximum bet (`public.settings`). Every admin action goes to `admin_log`, which only admins can read. Admins can't remove their own admin rights.
+Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) can give or take cash from one player or give cash to everyone, release players from jail or hospital, refill energy and health, make or remove admins, and open or close the casino and set its minimum and maximum bet (`public.settings`). Every admin action goes to `admin_log`, which only admins can read. Admins can't remove their own admin rights.
 
 ## Discord bot merger
 

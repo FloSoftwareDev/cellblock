@@ -12,10 +12,11 @@ import * as ranks from "./views/ranks.js";
 import * as fishing from "./views/fishing.js";
 import * as admin from "./views/admin.js";
 import * as jobs from "./views/jobs.js";
+import * as bank from "./views/bank.js";
 import { weatherAt } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -52,7 +53,7 @@ function renderShell() {
       <h4>Welcome to the city</h4>
       <p>Walk with the arrow keys or WASD, or tap where you want to go. Stand next to something and press <kbd>E</kbd> to use it:
         get a job at city hall, train at the gym, shop at the store, gamble at the casino, fish at the lake,
-        or find a crime on the fixer's board in the alley. Get caught and you go to jail, where you can wait it out, post bail or dig your way out.
+        or find a crime on the fixer's board in the alley. Grab a hot dog, make a wish at the fountain, shoot hoops in the park, or keep your cash safe at the bank. Get caught and you go to jail, where you can wait it out, post bail or dig your way out.
         Click another player to size them up or start a fight. Press <kbd>M</kbd> to show or hide the minimap.</p>
       <button class="secondary" id="welcomeClose">Got it</button>
     </div>
@@ -185,12 +186,6 @@ function bar(label, value, max, cls, note) {
 
 let gangTagCache = {};
 
-// Wanted level: heat fades one point every 3 minutes (private.heat in migration 0013).
-function wanted(me) {
-  if (!me.heat_at) return me.heat;
-  return Math.max(0, me.heat - Math.floor((Date.now() - new Date(me.heat_at)) / 180000));
-}
-
 function renderWeather() {
   const el = document.getElementById("weather");
   if (!el) return;
@@ -223,12 +218,7 @@ async function renderHud(me) {
       <span title="Speed">SPD <b>${stats.speed}</b></span>
       ${me.energy < me.max_energy || me.hp < me.max_hp ? `<span class="hud-regen">+ in ${timer(regen)}</span>` : ""}
     </div>
-    ${wanted(me) > 0 ? `
-      <div class="hud-run">
-        <span>Wanted</span>
-        <div class="hud-bar-track" title="Half of this is the chance the police grab you on your next crime, job or shift. It fades over time."><div style="width:${wanted(me)}%"></div></div>
-        <span>${wanted(me)}%</span>
-      </div>` : lock?.kind === "solitary" && me.tunnel > 0 ? `
+    ${lock?.kind === "solitary" && me.tunnel > 0 ? `
       <div class="hud-tunnel"><span>Tunnel</span>
         <div class="hud-bar-track"><div style="width:${me.tunnel}%"></div></div><span>${me.tunnel}%</span></div>` : ""}
     ${lock ? `

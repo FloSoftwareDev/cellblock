@@ -20,7 +20,7 @@ end $$;
 grant execute on function pg_temp.expect_error(text, text) to authenticated;
 
 update players set cash = 0, level = 4, energy = 1000, max_energy = 1000, solitary_until = null, infirmary_until = null,
-  heat = 0, job_id = null, job_shifts = 0, shift_at = null where name = 'Alice';
+  job_id = null, job_shifts = 0, shift_at = null where name = 'Alice';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
@@ -70,17 +70,47 @@ do $$ declare t timestamptz := '2026-12-01 00:00:00+00'; begin
   assert (select count(distinct private.weather(t + n * interval '3 hours')) from generate_series(0, 200) n) = 5, 'all five kinds of weather happen';
 end $$;
 
--- wanted players get picked up at work too
-update players set heat = 100, heat_at = now(), shift_at = null, job_id = 'coffee', solitary_until = null where name = 'Alice';
+-- around town
+update players set cash = 1000, energy = 10, max_energy = 100, speed = 10, solitary_until = null, dumpster_at = null, savings = 0 where name = 'Alice';
 set role authenticated;
-do $$ declare r json; n int := 0; begin
-  loop
-    r := work_shift();
-    n := n + 1;
-    exit when (r->>'caught')::boolean or n > 50;
-    reset role; update players set shift_at = null, heat = 100, heat_at = now() where name = 'Alice'; set role authenticated;
-  end loop;
-  assert (r->>'caught')::boolean, 'cops find wanted workers';
+select pg_temp.expect_error($$select city_action('skydive')$$, 'Unknown action');
+do $$ declare r json; begin
+  perform city_action('hotdog');
+  assert (select cash = 975 and energy = 25 from players where id = auth.uid()), 'hot dog: $25 for 15 energy';
+  perform city_action('diner');
+  assert (select cash = 915 and energy = 65 from players where id = auth.uid()), 'diner: $60 for 40 energy';
+  r := city_action('dumpster');
+  assert r->>'found' in ('cash', 'bait', 'junk'), 'dumpster finds something';
 end $$;
+select pg_temp.expect_error($$select city_action('dumpster')$$, 'just went through it');
+do $$ declare r json; wins bigint := 0; scored int := 0; before int; begin
+  for i in 1..400 loop
+    r := city_action('fountain');
+    wins := wins + (r->>'win')::bigint;
+  end loop;
+  assert wins between 1000 and 6500, format('fountain pays out around 80%%: %s of 4000', wins);
+  select speed into before from players where id = auth.uid();
+  for i in 1..10 loop
+    r := city_action('hoops');
+    if (r->>'scored')::boolean then scored := scored + 1; end if;
+  end loop;
+  assert (select speed from players where id = auth.uid()) = before + scored, 'every basket is +1 speed';
+end $$;
+
+-- the bank keeps money safe from fights, pickpockets and the police
+reset role; update players set cash = 1000, savings = 0 where name = 'Alice'; set role authenticated;
+select pg_temp.expect_error($$select bank_deposit(5000)$$, 'only have $1000');
+do $$ begin
+  perform bank_deposit(800);
+  assert (select cash = 200 and savings = 800 from players where id = auth.uid()), 'deposited';
+  perform bank_withdraw(300);
+  assert (select cash = 500 and savings = 500 from players where id = auth.uid()), 'withdrew';
+end $$;
+select pg_temp.expect_error($$select bank_withdraw(501)$$, 'balance is only $500');
 reset role;
+do $$ declare p players; begin
+  select * into p from players where name = 'Alice';
+  perform private.arrest(p);
+  assert (select cash = 450 and savings = 500 from players where name = 'Alice'), 'arrest takes cash, not savings';
+end $$;
 select 'CITY TESTS PASSED';

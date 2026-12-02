@@ -486,6 +486,53 @@ const PROP = {
     fillRR(ctx, x + 6, y + 7, w - 12, 9, 4, "#dbe7ee");
     fillRR(ctx, x + 4, y + 26, w - 8, h - 31, 3, "#9fbdd0");
   },
+  "police-desk"(ctx, x, y, w) {
+    PROP["bank-desk"](ctx, x, y, w);
+  },
+  hotdog(ctx, x, y, w) {
+    dropShadow(ctx, x + 2, y + 6, w - 4, 22, 5);
+    fillRR(ctx, x + 2, y + 8, w - 4, 20, 5, vgrad(ctx, y + 8, y + 28, "#d9d4c7", "#a9a497"));
+    // striped umbrella
+    for (let i = 0; i < 6; i++) fillRR(ctx, x + 4 + i * ((w - 8) / 6), y - 6, (w - 8) / 6, 12, 2, i % 2 ? "#f4f1ea" : "#c2412d");
+    fillRR(ctx, x + 12, y + 12, 20, 6, 3, "#c97b3f");
+    fillRR(ctx, x + 14, y + 13, 16, 3, 1.5, "#e0a03a");
+  },
+  fountain(ctx, x, y, w, h) {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, w / 2);
+    ctx.fillStyle = vgrad(ctx, y, y + h, "#c9c5bb", "#8e8a80");
+    ctx.beginPath();
+    ctx.arc(cx, cy, w / 2 - 2, 0, Math.PI * 2);
+    ctx.fill();
+    const water = ctx.createRadialGradient(cx, cy, 2, cx, cy, w / 2 - 8);
+    water.addColorStop(0, "#6fb3c4");
+    water.addColorStop(1, "#2f6f80");
+    ctx.fillStyle = water;
+    ctx.beginPath();
+    ctx.arc(cx, cy, w / 2 - 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d8d4ca";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(230,245,250,.8)";
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#f2c14e";
+    for (const [dx, dy] of [[-12, 8], [10, -9], [6, 12]]) fillRR(ctx, cx + dx, cy + dy, 3, 3, 1.5, "#f2c14e");
+  },
+  dumpster(ctx, x, y, w) {
+    dropShadow(ctx, x + 2, y + 4, w - 4, 24, 4);
+    fillRR(ctx, x + 2, y + 4, w - 4, 24, 4, vgrad(ctx, y + 4, y + 28, "#3f6b4f", "#2a4a36"));
+    fillRR(ctx, x + 2, y + 4, w - 4, 7, 3, "#355c43");
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    for (let i = 1; i < 4; i++) ctx.fillRect(x + 2 + i * ((w - 4) / 4), y + 12, 1.5, 14);
+  },
   "job-desk"(ctx, x, y, w) {
     PROP["bank-desk"](ctx, x, y, w);
     fillRR(ctx, x + w / 2 - 34, y - 6, 68, 14, 3, "#e8661f");
@@ -873,18 +920,18 @@ export function drawGuard(ctx, x, y, facing, phase) {
 }
 
 // A police cruiser seen from above, light bar flashing.
-export function drawCop(ctx, x, y, facing, phase) {
+// A car driving along the road, pointing the way it's going.
+export function drawCar(ctx, x, y, facing, color) {
   ctx.save();
   ctx.translate(x + TILE / 2, y + TILE / 2);
-  if (facing === "left") ctx.scale(-1, 1);
+  ctx.rotate({ right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[facing]);
   dropShadow(ctx, -30, -14, 60, 28, 8);
-  fillRR(ctx, -30, -14, 60, 28, 8, vgrad(ctx, -14, 14, "#f3f1ec", "#c9c5bb"));
-  fillRR(ctx, -12, -14, 24, 28, 2, "#1a1c1b");
+  fillRR(ctx, -30, -14, 60, 28, 8, color);
+  fillRR(ctx, -30, -14, 60, 28, 8, vgrad(ctx, -14, 14, "rgba(255,255,255,.25)", "rgba(0,0,0,.2)"));
   fillRR(ctx, 6, -11, 14, 22, 4, "#5f8fae");
   fillRR(ctx, -24, -11, 10, 22, 4, "#5f8fae");
-  const on = Math.floor(phase * 6) % 2 === 0;
-  fillRR(ctx, -4, -12, 8, 11, 2, on ? "#e8402a" : "#5a1d16");
-  fillRR(ctx, -4, 1, 8, 11, 2, on ? "#3a5de0" : "#1b2856");
+  fillRR(ctx, 26, -12, 4, 6, 2, "#fff4c2");
+  fillRR(ctx, 26, 6, 4, 6, 2, "#fff4c2");
   ctx.restore();
 }
 

@@ -5,7 +5,7 @@ import { esc, money, act, sectionHeader } from "../ui.js";
 function status(p) {
   const lock = lockdown(p);
   if (lock) return lock.kind === "solitary" ? "In jail" : "In hospital";
-  return p.heat > 0 ? "Wanted" : "Free";
+  return "Free";
 }
 
 function playerRow(p) {
@@ -16,6 +16,7 @@ function playerRow(p) {
         <dl class="facts">
           <div><dt>Level</dt><dd>${p.level}</dd></div>
           <div><dt>Cash</dt><dd>${money(p.cash)}</dd></div>
+          <div><dt>Bank</dt><dd>${money(p.savings)}</dd></div>
           <div><dt>Energy</dt><dd>${p.energy}/${p.max_energy}</dd></div>
           <div><dt>Health</dt><dd>${p.hp}/${p.max_hp}</dd></div>
           <div><dt>Status</dt><dd>${status(p)}</dd></div>
@@ -39,7 +40,7 @@ function playerRow(p) {
 export async function render(view) {
   const [players, [settings], log] = await Promise.all([
     select(supabase.from("players")
-      .select("id, name, level, cash, energy, max_energy, hp, max_hp, solitary_until, infirmary_until, heat, is_admin")
+      .select("id, name, level, cash, energy, max_energy, hp, max_hp, solitary_until, infirmary_until, savings, is_admin")
       .order("name")),
     select(supabase.from("settings").select("casino_open, min_bet, max_bet")),
     select(supabase.from("admin_log").select("text, created_at").order("created_at", { ascending: false }).limit(20)),

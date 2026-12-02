@@ -71,7 +71,7 @@ LAMPS.push([5, 7.5], [12, 7.5]);
 // ---------- top middle: police station and bank ----------
 
 building("police", "POLICE", 21, 2, 6, 6, T.CLINIC, [[23, 8]]);
-prop("bank-desk", 21, 3, 5, 1);
+prop("police-desk", 21, 3, 5, 1);
 building("bank", "BANK", 30, 2, 6, 8, T.SHOP, [[32, 10]]);
 prop("vault", 31, 2, 4, 2);
 prop("bank-desk", 30, 5, 3, 1);
@@ -105,6 +105,8 @@ fill(21, 17, 9, 5, T.ASPHALT); // basketball court
 prop("hoop", 29, 18, 1, 2);
 prop("bench", 22, 23, 3, 1);
 prop("bench", 22, 27, 3, 1);
+prop("fountain", 26, 24, 2, 2);
+prop("hotdog", 32, 18, 2, 1);
 building("aquarium", "AQUARIUM", 30, 24, 6, 4, T.CLINIC, [[32, 23]]);
 prop("tank", 31, 26, 2, 1);
 prop("tank", 34, 26, 2, 1);
@@ -143,6 +145,8 @@ fill(20, 38, 17, 7, T.ASPHALT);
 prop("graffiti", 23, 37, 6, 1);
 prop("board", 31, 39, 4, 1);
 prop("bench", 22, 43, 3, 1);
+prop("dumpster", 21, 40, 2, 1);
+prop("dumpster", 34, 42, 2, 1);
 label("ALLEY", 28, 43.4);
 
 // ---------- bottom right: the lake ----------
@@ -153,6 +157,7 @@ label("LAKE", 47, 43.6);
 
 // What each kind of prop does when you stand next to it and press E.
 // "train", "nap", "dig", "fish", "city" and "work" happen right on the map; "panel" opens a pop-up over it.
+// "city" actions run public.city_action on the server.
 const ACTIONS = {
   "bench-press": { label: "Bench press", verb: "Train strength", kind: "train", stat: "strength" },
   weights: { label: "Weight rack", verb: "Train defense", kind: "train", stat: "defense" },
@@ -168,8 +173,13 @@ const ACTIONS = {
   lake: { label: "Lake", verb: "Cast a line", kind: "fish" },
   bunk: { label: "Bed", verb: "Take a nap", kind: "nap" },
   "loose-tile": { label: "Loose floor tile", verb: "Dig", kind: "dig" },
-  "diner-counter": { label: "Diner", verb: "Order a meal ($60)", kind: "city", job: "diner" },
-  vault: { label: "Bank vault", verb: "Rob the bank", kind: "city", job: "heist" },
+  "diner-counter": { label: "Diner", verb: "Order a meal ($60)", kind: "city", action: "diner" },
+  hotdog: { label: "Hot dog stand", verb: "Buy a hot dog ($25)", kind: "city", action: "hotdog" },
+  fountain: { label: "Wishing fountain", verb: "Toss in $10", kind: "city", action: "fountain" },
+  hoop: { label: "Basketball hoop", verb: "Shoot hoops", kind: "city", action: "hoops" },
+  dumpster: { label: "Dumpster", verb: "Search it", kind: "city", action: "dumpster" },
+  vault: { label: "Bank vault", verb: "Rob the bank", kind: "city", action: "heist" },
+  "bank-desk": { label: "Bank teller", verb: "Your account", kind: "panel", panel: "bank" },
   "coffee-counter": { label: "Coffee shop", verb: "Work a shift", kind: "work", job: "coffee" },
   crates: { label: "Warehouse", verb: "Work a shift", kind: "work", job: "warehouse" },
   car: { label: "Garage", verb: "Work a shift", kind: "work", job: "garage" },
@@ -181,12 +191,14 @@ export const SPAWN = { x: 9, y: 27 };
 export const LOCKUP_SPAWN = { solitary: { x: 3, y: 7 }, infirmary: { x: 12, y: 19 } };
 export const LOCKUP_EXIT = { solitary: { x: 9, y: 15 }, infirmary: { x: 13, y: 15 } };
 
-// Patrol routes (tile waypoints, walked back and forth): the jail guard and the police cars.
+// Routes walked or driven back and forth (tile waypoints): the jail guard, and traffic on the roads.
 export const PATROLS = [
   { kind: "guard", speed: 1.6, points: [[2, 7], [16, 7]] },
-  { kind: "cop", speed: 3, points: [[1, 14], [54, 14]] },
-  { kind: "cop", speed: 2.6, points: [[38, 1], [38, 44]] },
-  { kind: "cop", speed: 3.2, points: [[54, 31], [1, 31]] },
+  { kind: "car", color: "#c2412d", speed: 3, points: [[1, 14], [54, 14]] },
+  { kind: "car", color: "#3f7fbf", speed: 2.4, points: [[54, 15], [1, 15]] },
+  { kind: "car", color: "#e3c04a", speed: 2.6, points: [[38, 1], [38, 44]] },
+  { kind: "car", color: "#e9e5db", speed: 2.2, points: [[18, 44], [18, 1]] },
+  { kind: "car", color: "#6a8f3a", speed: 3.2, points: [[54, 31], [1, 31]] },
 ];
 
 // ---------- queries ----------

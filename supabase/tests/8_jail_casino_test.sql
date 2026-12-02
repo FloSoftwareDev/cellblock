@@ -21,7 +21,7 @@ grant execute on function pg_temp.expect_error(text, text) to authenticated;
 
 delete from inventory where player_id = '00000000-0000-0000-0000-00000000000a';
 update players set cash = 100000, level = 10, energy = 1000, max_energy = 1000, hp = 50, max_hp = 200,
-  solitary_until = null, infirmary_until = null, tunnel = 0, heat = 0, nap_at = null
+  solitary_until = null, infirmary_until = null, tunnel = 0, nap_at = null
   where name = 'Alice';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
@@ -61,37 +61,14 @@ begin
 end $$;
 select pg_temp.expect_error($$select dig_tunnel()$$, 'finished');
 
--- breaking out makes you wanted
+-- breaking out just gets you out
 do $$ begin
   perform escape_prison();
-  assert (select solitary_until is null and tunnel = 0 and heat = 40 from players where id = auth.uid()), 'out, and wanted';
+  assert (select solitary_until is null and tunnel = 0 from players where id = auth.uid()), 'out of jail';
   raise notice 'PASS escape';
 end $$;
-select pg_temp.expect_error($$select city_job('lottery')$$, 'Unknown job');
-
--- while wanted, the cops eventually catch up
-reset role; update players set level = 10, energy = 0, cash = 100000 where name = 'Alice'; set role authenticated;
-do $$
-declare r json; tries int := 0;
-begin
-  loop
-    r := city_job('diner');
-    tries := tries + 1;
-    exit when (r->>'caught')::boolean or tries > 200;
-    reset role; update players set energy = 0 where name = 'Alice'; set role authenticated;
-  end loop;
-  assert (r->>'caught')::boolean, 'heat eventually gets you caught';
-  assert (select heat = 0 and solitary_until > now() from players where id = auth.uid()), 'arrested: in jail, heat cleared';
-  raise notice 'PASS caught after % meals: %', tries, r->>'message';
-end $$;
-
--- heat fades 20 points an hour
 reset role;
-update players set solitary_until = null, heat = 40, heat_at = now() - interval '1 hour' where name = 'Alice';
-do $$ begin
-  assert private.heat((select p from players p where name = 'Alice')) = 20, 'heat fades';
-end $$;
-update players set heat = 0, rod_id = null, energy = 1000 where name = 'Alice';
+update players set rod_id = null, energy = 1000 where name = 'Alice';
 set role authenticated;
 
 -- fishing still works
@@ -104,7 +81,7 @@ do $$ begin
 end $$;
 -- pickpocketing
 reset role;
-update players set solitary_until = null, heat = 0, energy = 1000, cash = 100000, gang_id = null where true;
+update players set solitary_until = null, energy = 1000, cash = 100000, gang_id = null where true;
 set role authenticated;
 select pg_temp.expect_error($$select pickpocket(auth.uid())$$, 'own pocket');
 do $$
