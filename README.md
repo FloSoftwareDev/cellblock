@@ -12,13 +12,13 @@ A browser game for the clan: roam the city, work a job, commit crimes, train, ge
 The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into nine blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. Cars drive the roads. A minimap in the corner (M toggles it, desktop only by default) shows traffic, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
 
 - **Apartments:** where you start. The beds take a nap (+25% health and energy, every 30 minutes).
-- **City hall:** the job desk (jobs) and the notice board (rankings). **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
+- **City hall:** the job desk (jobs) and the notice board (rankings). **Realtor** (next to the bank): buy property and collect rent. **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
 - **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed.
 - **Store counter:** shop and market. **Casino:** card tables and slot machines. **Diner:** a meal for energy. **Bank:** the teller keeps your money safe; or rob the vault (level 5+).
 - **Park:** a hot dog stand, a wishing fountain and a basketball hoop.
 - **Dumpsters** in the alley: search them for cash or bait.
 - **Alley:** the fixer's board (crimes) and the gang wall (gangs).
-- **Fishing spots:** the storm drain in the alley, the koi pond in the park, the lake, and the sea off the boardwalk at the bottom of the map. Each has its own fish. Your catch goes to the **fish tanks** in the aquarium in the park, where you sell it and see the record board.
+- **Fishing spots:** the storm drain in the alley, the koi pond in the park, the lake, and the sea off the boardwalk at the bottom of the map. Each has its own fish. Your catch goes to the **fish tanks** in the aquarium in the park (and the record board); sell it at the **fish market** stalls by the lake.
 - **Other players:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
 - **Jail** (top left, walled off): while you're locked up you're inside it. Nap on your bunk, lift the guard's pockets as he patrols, or dig from the loose tile in your cell and crawl out through a manhole across the street. The guard stops you digging when he's within 3 tiles.
 - **Hospital:** where you wake up after losing a fight.
@@ -46,7 +46,9 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Casino:** blackjack (3:2, dealer stands on 17, double down on your first two cards), video poker (Jacks or Better, royal flush pays 250×), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
 - **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod, bait, spot (drain +0, pond +5, lake +10, sea +20 and level 5+) and weather luck (cloudy +5, fog +10, rain +15, storm +35) raise the bite chance and the odds of rare fish. 18 fish across four rarities, each living at one or more spots (`fish.spots`), each with a random weight; heavier fish are worth more.
 - **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the store; a keyring lifted off the jail guard digs fastest. Only from your jail cell. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 more minutes inside and the tunnel loses 25%.
-- **Naps:** once every 30 minutes, +25% health and +25% energy, at home or in jail.
+- **Naps:** once every 30 minutes, +25% health and +25% energy (+50% if you live in a property you own), anywhere, even in jail.
+- **Real estate:** eight properties from a $5,000 shack to a $1.5M office tower, up to 10 each. Prices follow a housing index that changes daily (85–115% of list). Rent is 0.8% of list price a day and piles up for at most 3 days, so collect it at the realtor. Live in one of yours to double your naps (it earns no rent while you do). Selling pays today's price minus 5%.
+- **Fish market:** four vendors. Every 6 hours each rarity's price drifts between ×0.5 and ×1.5, and each vendor wants fish from one spot (+25%). Old Salty pays +25% for commons and uncommons, Chef Sato +30% for rares, the Collector +30% for legendaries; the Cannery pays a steady 90% whatever the market does.
 - **Pickpocketing:** 5 energy. Players: speed sets your odds (20–85%), you take 1–3% of their cash, never your own gang; fail and it's 5 minutes in jail. The jail guard: 45% odds, $40–250 and an 8% chance of a keyring; fail and it's 10 more minutes.
 - **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded. Gangs raid parts of town for hourly income.
 - **City chat:** live chat for everyone, at most one message every 3 seconds.

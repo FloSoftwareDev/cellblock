@@ -13,10 +13,12 @@ import * as fishing from "./views/fishing.js";
 import * as admin from "./views/admin.js";
 import * as jobs from "./views/jobs.js";
 import * as bank from "./views/bank.js";
+import * as realty from "./views/realty.js";
+import * as market from "./views/market.js";
 import { weatherAt } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -53,7 +55,7 @@ function renderShell() {
       <h4>Welcome to the city</h4>
       <p>Walk with the arrow keys or WASD, or tap where you want to go. Stand next to something and press <kbd>E</kbd> to use it:
         get a job at city hall, train at the gym, shop at the store, gamble at the casino, fish at the lake,
-        or find a crime on the fixer's board in the alley. Grab a hot dog, make a wish at the fountain, shoot hoops in the park, or keep your cash safe at the bank. Get caught and you go to jail, where you can wait it out, post bail or dig your way out.
+        or find a crime on the fixer's board in the alley. Grab a hot dog, make a wish at the fountain, shoot hoops in the park, keep your cash safe at the bank, or buy property at the realtor and collect rent. Get caught and you go to jail, where you can wait it out, post bail or dig your way out.
         Click another player to size them up or start a fight. Press <kbd>M</kbd> to show or hide the minimap.</p>
       <button class="secondary" id="welcomeClose">Got it</button>
     </div>

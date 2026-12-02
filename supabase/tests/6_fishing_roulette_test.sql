@@ -82,16 +82,16 @@ do $$
 declare before bigint; tank bigint;
 begin
   select cash into before from players where id = auth.uid();
-  select sum(value) into tank from catches;
-  perform sell_fish('minnow');
+  select sum(round(value * 0.9)) into tank from catches;
+  perform market_sell('cannery', 'minnow');
   assert (select count(*) from catches where fish_id = 'minnow') = 0, 'selling one kind removes only that kind';
-  perform sell_fish(null);
+  perform market_sell('cannery', null);
   assert (select count(*) from catches) = 0, 'sell all empties the tank';
-  assert (select cash from players where id = auth.uid()) = before + tank, 'paid the full tank value';
+  assert (select cash from players where id = auth.uid()) = before + tank, 'the cannery pays a steady 90%';
   assert (select count(*) from fish_records) >= 3, 'records survive selling';
   raise notice 'PASS selling fish for $%', tank;
 end $$;
-select pg_temp.expect_error($$select sell_fish(null)$$, 'No fish to sell');
+select pg_temp.expect_error($$select market_sell('cannery', null)$$, 'No fish to sell');
 
 -- other players can't see your tank, but everyone sees records
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';

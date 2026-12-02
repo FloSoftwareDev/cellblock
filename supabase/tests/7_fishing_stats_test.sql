@@ -19,7 +19,7 @@ begin
     r := go_fishing('lake');
     if (r->>'caught')::boolean then caught := caught + 1; value := value + (r->>'value')::bigint; end if;
   end loop;
-  perform sell_fish(null);
+  perform market_sell('cannery', null);
   assert (select fish_caught from players where id = auth.uid()) = caught, 'lifetime catch count survives selling';
   assert (select fish_value_total from players where id = auth.uid()) = value, 'lifetime catch value survives selling';
   assert (select fishing_total from gang_standings where tag = 'AC') = value, 'gang fishing total adds up members';

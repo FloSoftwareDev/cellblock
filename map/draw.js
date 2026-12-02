@@ -209,6 +209,18 @@ function drawCourt(ctx) {
 
 // ---------- props ----------
 
+// A wooden desk with an orange sign above it.
+function signedDesk(ctx, x, y, w, text) {
+  PROP["bank-desk"](ctx, x, y, w);
+  ctx.font = "800 10px Archivo, system-ui, sans-serif";
+  const sw = ctx.measureText(text).width + 20;
+  fillRR(ctx, x + w / 2 - sw / 2, y - 6, sw, 14, 3, "#e8661f");
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.fillText(text, x + w / 2, y + 4);
+  ctx.textAlign = "start";
+}
+
 const PROP = {
   bunk(ctx, x, y, w, h) {
     dropShadow(ctx, x + 3, y + 3, w - 6, h - 6, 5);
@@ -486,9 +498,6 @@ const PROP = {
     fillRR(ctx, x + 6, y + 7, w - 12, 9, 4, "#dbe7ee");
     fillRR(ctx, x + 4, y + 26, w - 8, h - 31, 3, "#9fbdd0");
   },
-  "police-desk"(ctx, x, y, w) {
-    PROP["bank-desk"](ctx, x, y, w);
-  },
   pond(ctx, x, y, w, h) {
     // stone rim
     dropShadow(ctx, x - 2, y - 2, w + 4, h + 4, 18);
@@ -603,13 +612,24 @@ const PROP = {
     for (let i = 1; i < 4; i++) ctx.fillRect(x + 2 + i * ((w - 4) / 4), y + 12, 1.5, 14);
   },
   "job-desk"(ctx, x, y, w) {
-    PROP["bank-desk"](ctx, x, y, w);
-    fillRR(ctx, x + w / 2 - 34, y - 6, 68, 14, 3, "#e8661f");
-    ctx.font = "800 10px Archivo, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fff";
-    ctx.fillText("JOBS", x + w / 2, y + 4);
-    ctx.textAlign = "start";
+    signedDesk(ctx, x, y, w, "JOBS");
+  },
+  "realty-desk"(ctx, x, y, w) {
+    signedDesk(ctx, x, y, w, "HOMES FOR SALE");
+  },
+  "fish-market"(ctx, x, y, w) {
+    // a row of stalls with striped awnings and ice trays of fish
+    const stalls = Math.floor(w / (TILE * 1.75));
+    const sw = w / stalls;
+    const awnings = ["#c2412d", "#3f7fbf", "#2f8f8a", "#c9a227"];
+    for (let i = 0; i < stalls; i++) {
+      const sx = x + i * sw + 3;
+      dropShadow(ctx, sx, y + 8, sw - 6, 20, 4);
+      fillRR(ctx, sx, y + 10, sw - 6, 18, 4, vgrad(ctx, y + 10, y + 28, "#a27a52", "#7b5a3b"));
+      fillRR(ctx, sx + 4, y + 12, sw - 14, 9, 2, "#dfeef2");
+      for (let f = 0; f < 3; f++) fillRR(ctx, sx + 8 + f * ((sw - 24) / 3), y + 14, 9, 4, 2, ["#9fb7c2", "#e8a35d", "#c7ccc9"][f]);
+      for (let k = 0; k < 4; k++) fillRR(ctx, sx + k * ((sw - 6) / 4), y - 4, (sw - 6) / 4, 10, 2, k % 2 ? "#f4f1ea" : awnings[i % awnings.length]);
+    }
   },
   "coffee-counter"(ctx, x, y, w) {
     dropShadow(ctx, x, y + 4, w, 22, 6);
@@ -988,7 +1008,6 @@ export function drawGuard(ctx, x, y, facing, phase) {
   ctx.fill();
 }
 
-// A police cruiser seen from above, light bar flashing.
 // A car driving along the road, pointing the way it's going.
 export function drawCar(ctx, x, y, facing, color) {
   ctx.save();

@@ -69,13 +69,13 @@ fill(8, 13, 3, 1, T.BARS); // the gate onto the street
 label("JAIL", 9.5, 12.4);
 LAMPS.push([5, 7.5], [12, 7.5]);
 
-// ---------- top middle: police station and bank ----------
+// ---------- top middle: realtor and bank ----------
 
-building("police", "POLICE", 21, 2, 6, 6, T.CLINIC, [[23, 8]]);
-prop("police-desk", 21, 3, 5, 1);
+building("realtor", "REALTOR", 21, 2, 6, 6, T.SHOP, [[23, 8]]);
+prop("realty-desk", 21, 3, 5, 1);
 building("bank", "BANK", 30, 2, 6, 8, T.SHOP, [[32, 10]]);
 prop("vault", 31, 2, 4, 2);
-prop("bank-desk", 30, 5, 3, 1);
+prop("bank-desk", 30, 7, 3, 1);
 
 // ---------- top right: casino ----------
 
@@ -92,7 +92,7 @@ building("gym", "GYM", 2, 17, 7, 6, T.GYM, [[5, 16]]);
 prop("bench-press", 2, 19, 2, 1);
 prop("bench-press", 2, 21, 2, 1);
 prop("weights", 6, 19, 2, 1);
-prop("bag", 7, 21);
+prop("bag", 7, 22);
 building("infirmary", "HOSPITAL", 11, 17, 6, 6, T.CLINIC, [[13, 16]]); // the column behind it is still called infirmary_until
 prop("bed", 16, 17, 1, 2);
 prop("bed", 16, 20, 1, 2);
@@ -107,8 +107,8 @@ prop("hoop", 29, 18, 1, 2);
 prop("bench", 22, 23, 3, 1);
 prop("bench", 22, 27, 3, 1);
 prop("fountain", 26, 24, 2, 2);
-prop("hotdog", 27, 27, 2, 1);
-prop("pond", 31, 17, 5, 4);
+prop("hotdog", 27, 28, 2, 1);
+prop("pond", 32, 17, 4, 4);
 building("aquarium", "AQUARIUM", 30, 24, 6, 4, T.CLINIC, [[32, 23]]);
 prop("tank", 31, 26, 2, 1);
 prop("tank", 34, 26, 2, 1);
@@ -155,8 +155,9 @@ label("ALLEY", 28, 43.4);
 // ---------- bottom right: the lake ----------
 
 fill(39, 32, 16, 13, T.GRASS);
-prop("lake", 41, 34, 12, 8);
-label("LAKE", 47, 43.6);
+prop("lake", 41, 34, 12, 7);
+label("LAKE", 47, 33.4);
+prop("fish-market", 42, 43, 7, 1);
 
 // ---------- the boardwalk and the sea ----------
 
@@ -179,6 +180,8 @@ const ACTIONS = {
   graffiti: { label: "Gang wall", verb: "Gangs", kind: "panel", panel: "gangs" },
   "job-desk": { label: "Job desk", verb: "Find a job", kind: "panel", panel: "jobs" },
   tank: { label: "Fish tank", verb: "Your catch", kind: "panel", panel: "fishing" },
+  "fish-market": { label: "Fish market", verb: "Sell your catch", kind: "panel", panel: "market" },
+  "realty-desk": { label: "Realtor", verb: "Property", kind: "panel", panel: "realty" },
   drain: { label: "Storm drain", verb: "Cast a line", kind: "fish", spot: "drain", note: "Sewer fish" },
   pond: { label: "Koi pond", verb: "Cast a line", kind: "fish", spot: "pond", note: "+5% luck" },
   lake: { label: "Lake", verb: "Cast a line", kind: "fish", spot: "lake", note: "+10% luck" },
@@ -230,16 +233,18 @@ export function walkable(x, y, confinedTo) {
   return !confinedTo || inside(rooms[confinedTo], x, y);
 }
 
-// The usable prop next to (x, y), if any: touching it on a side or a corner.
+// The usable prop next to (x, y), if any: touching it on a side, or else on a corner.
 export function actionAt(x, y) {
+  let corner = null;
   for (const p of props) {
     const action = ACTIONS[p.kind];
     if (!action) continue;
     const dx = Math.max(p.x - x, 0, x - (p.x + p.w - 1));
     const dy = Math.max(p.y - y, 0, y - (p.y + p.h - 1));
-    if (Math.max(dx, dy) === 1) return { ...action, prop: p };
+    if (dx + dy === 1) return { ...action, prop: p };
+    if (dx === 1 && dy === 1) corner ??= { ...action, prop: p };
   }
-  return null;
+  return corner;
 }
 
 // The closest walkable tile to (x, y), so clicking a wall or a counter walks you up to it.

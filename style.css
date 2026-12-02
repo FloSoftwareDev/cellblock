@@ -475,3 +475,5 @@ button.hold:hover { border-color: var(--panel-line); }
   .admin-buttons { justify-content: flex-start; }
 }
 .bank-balance { font-size: 18px; margin: 0 0 16px; }
+.bank-balance .up { color: #8fc79b; }
+.bank-balance .down { color: #f0a090; }
