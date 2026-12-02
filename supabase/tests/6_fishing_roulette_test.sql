@@ -32,14 +32,14 @@ update players set cash = 100000, level = 10, energy = 100, hp = max_hp, solitar
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
-select pg_temp.expect_error($$select go_fishing()$$, 'Equip a fishing rod');
+select pg_temp.expect_error($$select go_fishing('lake')$$, 'Equip a fishing rod');
 do $$ begin
   perform buy_item('bamboo-rod', 1);
   perform equip_item('bamboo-rod');
 end $$;
 select pg_temp.expect_error($$select buy_item('bamboo-rod', 1)$$, 'only own one');
 select pg_temp.expect_error($$select list_item('bamboo-rod', 500)$$, 'Take off');
-select pg_temp.expect_error($$select go_fishing()$$, 'out of bait');
+select pg_temp.expect_error($$select go_fishing('lake')$$, 'out of bait');
 
 -- best bait is used first
 do $$
@@ -47,7 +47,7 @@ declare r json;
 begin
   perform buy_item('bread', 3);
   perform buy_item('glow-lure', 1);
-  r := go_fishing();
+  r := go_fishing('lake');
   assert r->>'bait' = 'Glowing lure', 'the best bait goes on the hook first';
   assert (select qty from inventory where item_id = 'glow-lure') = 0, 'bait is used up';
   assert (select energy from players where id = auth.uid()) = 90, 'a cast costs 10 energy';
@@ -64,7 +64,7 @@ do $$
 declare r json; caught int := 0; rare int := 0; before int := (select count(*) from catches);
 begin
   for i in 1..400 loop
-    r := go_fishing();
+    r := go_fishing('lake');
     if (r->>'caught')::boolean then
       caught := caught + 1;
       if (r->>'rarity')::int >= 2 then rare := rare + 1; end if;

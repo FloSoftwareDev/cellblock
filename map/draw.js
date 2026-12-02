@@ -15,7 +15,7 @@ const FLOORS = {
   [T.GRASS]: ["#5a7a47", "#4f6d3f"], [T.GYM]: ["#33373a", "#2d3134"], [T.SHOP]: ["#b7ae96", "#aaa189"],
   [T.FELT]: ["#43362e", "#3a2f28"], [T.CLINIC]: ["#ecebe6", "#e2e1db"], [T.DARK]: ["#262b28", "#202523"],
   [T.DOOR]: ["#8a7154", "#7a6349"], [T.BARS]: ["#8b938e", "#80887f"], [T.ROAD]: ["#3a3e3c", "#323634"],
-  [T.PAVEMENT]: ["#aeb0a9", "#a3a59e"],
+  [T.PAVEMENT]: ["#aeb0a9", "#a3a59e"], [T.BOARDWALK]: ["#9a7752", "#8a6948"], [T.WATER]: ["#1f5466", "#1b4a5a"],
 };
 
 // ---------- small drawing helpers ----------
@@ -105,7 +105,7 @@ function drawFloor(ctx, kind, x, y) {
   } else if (kind === T.FELT) {
     ctx.fillStyle = "rgba(255,255,255,.025)";
     if ((x + y) % 2 === 0) ctx.fillRect(px, py, TILE, TILE);
-  } else if (kind === T.DOOR) {
+  } else if (kind === T.DOOR || kind === T.BOARDWALK) {
     ctx.fillStyle = "rgba(0,0,0,.18)";
     for (let i = 0; i < 4; i++) ctx.fillRect(px, py + 4 + i * 8, TILE, 1);
   }
@@ -416,8 +416,8 @@ const PROP = {
     fillRR(ctx, x + 10, y + 10, w - 20, 12, 3, "#e9e5db");
   },
   crates(ctx, x, y, w, h) {
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
+    for (let j = 0; j < h / TILE; j++) {
+      for (let i = 0; i < w / TILE; i++) {
         const cx = x + i * TILE + 2;
         const cy = y + j * TILE + 2;
         dropShadow(ctx, cx, cy, TILE - 4, TILE - 4, 3);
@@ -488,6 +488,75 @@ const PROP = {
   },
   "police-desk"(ctx, x, y, w) {
     PROP["bank-desk"](ctx, x, y, w);
+  },
+  pond(ctx, x, y, w, h) {
+    // stone rim
+    dropShadow(ctx, x - 2, y - 2, w + 4, h + 4, 18);
+    fillRR(ctx, x - 3, y - 3, w + 6, h + 6, 20, vgrad(ctx, y - 3, y + h + 3, "#9aa29b", "#6f7771"));
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      ctx.fillStyle = i % 2 ? "rgba(0,0,0,.12)" : "rgba(255,255,255,.08)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2 + Math.cos(a) * (w / 2 + 0.5), y + h / 2 + Math.sin(a) * (h / 2 + 0.5), 5, 3.5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // deep water fading to the shallows
+    const water = ctx.createRadialGradient(x + w / 2, y + h / 2, 4, x + w / 2, y + h / 2, Math.max(w, h) / 1.6);
+    water.addColorStop(0, "#1d4f5c");
+    water.addColorStop(0.7, "#2f6f7a");
+    water.addColorStop(1, "#4b8a89");
+    fillRR(ctx, x + 3, y + 3, w - 6, h - 6, 16, water);
+    // ripples and lily pads
+    ctx.strokeStyle = "rgba(220,240,240,.28)";
+    ctx.lineWidth = 1.2;
+    for (const [rx, ry, rw] of [[0.3, 0.35, 18], [0.65, 0.6, 24], [0.45, 0.78, 12]]) {
+      ctx.beginPath();
+      ctx.ellipse(x + w * rx, y + h * ry, rw, rw * 0.35, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (const [lx, ly] of [[0.18, 0.7], [0.8, 0.25], [0.72, 0.82]]) {
+      ctx.fillStyle = "#4f7a3c";
+      ctx.beginPath();
+      ctx.arc(x + w * lx, y + h * ly, 6, 0.4, Math.PI * 2);
+      ctx.lineTo(x + w * lx, y + h * ly);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(255,255,255,.18)";
+    fillRR(ctx, x + 10, y + 8, w * 0.35, 3, 1.5, ctx.fillStyle);
+  },
+  drain(ctx, x, y, w) {
+    dropShadow(ctx, x + 4, y + 6, w - 8, 20, 3);
+    fillRR(ctx, x + 4, y + 6, w - 8, 20, 3, "#2a2f2d");
+    ctx.fillStyle = "#4a524e";
+    for (let i = 0; i < 7; i++) ctx.fillRect(x + 8 + i * ((w - 16) / 7), y + 8, 3, 16);
+    ctx.fillStyle = "rgba(120,200,140,.35)";
+    ctx.fillRect(x + 8, y + 18, w - 16, 5);
+  },
+  sea(ctx, x, y, w, h) {
+    const water = ctx.createLinearGradient(0, y, 0, y + h);
+    water.addColorStop(0, "#3f8a96");
+    water.addColorStop(0.3, "#22606f");
+    water.addColorStop(1, "#123a4a");
+    ctx.fillStyle = water;
+    ctx.fillRect(x, y, w, h);
+    // foam along the boardwalk, and rolling waves further out
+    ctx.fillStyle = "rgba(235,245,245,.5)";
+    for (let i = 0; i < w; i += 18) fillRR(ctx, x + i, y + 1, 12, 3, 1.5, ctx.fillStyle);
+    ctx.strokeStyle = "rgba(220,240,240,.22)";
+    ctx.lineWidth = 1.5;
+    for (let row = 0; row < 4; row++) {
+      for (let i = (row % 2) * 40; i < w; i += 80) {
+        ctx.beginPath();
+        ctx.arc(x + i + 20, y + 26 + row * 28, 14, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+    }
+    // the pier
+    const px = x + 44 * TILE;
+    fillRR(ctx, px, y - 2, TILE * 2, TILE * 3, 2, vgrad(ctx, y, y + TILE * 3, "#a27a52", "#7b5a3b"));
+    ctx.fillStyle = "rgba(0,0,0,.2)";
+    for (let i = 1; i < 9; i++) ctx.fillRect(px, y - 2 + i * 10.5, TILE * 2, 1);
+    for (const dx of [2, TILE * 2 - 6]) fillRR(ctx, px + dx, y + TILE * 3 - 4, 4, 8, 2, "#4a3826");
   },
   hotdog(ctx, x, y, w) {
     dropShadow(ctx, x + 2, y + 6, w - 4, 22, 5);

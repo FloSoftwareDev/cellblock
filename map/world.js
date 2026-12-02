@@ -2,11 +2,11 @@
 // Roads split it into nine blocks. The jail sits in the top-left block, walled off from the street.
 
 export const W = 56;
-export const H = 46;
+export const H = 51;
 
 // Tile kinds. Walls and bars block movement; doors and floors don't.
-export const T = { WALL: 0, FLOOR: 1, CELL: 2, BARS: 3, DOOR: 4, ASPHALT: 5, GRASS: 6, GYM: 7, SHOP: 8, FELT: 9, CLINIC: 10, DARK: 11, ROAD: 12, PAVEMENT: 13 };
-const SOLID_TILES = new Set([T.WALL, T.BARS]);
+export const T = { WALL: 0, FLOOR: 1, CELL: 2, BARS: 3, DOOR: 4, ASPHALT: 5, GRASS: 6, GYM: 7, SHOP: 8, FELT: 9, CLINIC: 10, DARK: 11, ROAD: 12, PAVEMENT: 13, BOARDWALK: 14, WATER: 15 };
+const SOLID_TILES = new Set([T.WALL, T.BARS, T.WATER]);
 
 export const tiles = Array.from({ length: H }, () => Array(W).fill(T.WALL));
 export const props = []; // { kind, x, y, w, h } in tiles; all solid
@@ -38,12 +38,13 @@ function building(id, name, x, y, w, h, kind, doors) {
 
 // ---------- streets ----------
 
-fill(1, 1, W - 2, H - 2, T.PAVEMENT);
+// Nine blocks in rows 1-44, then the boardwalk along the sea.
+fill(1, 1, W - 2, 44, T.PAVEMENT);
 fill(1, 14, W - 2, 2, T.ROAD);
 fill(1, 30, W - 2, 2, T.ROAD);
-fill(18, 1, 2, H - 2, T.ROAD);
-fill(37, 1, 2, H - 2, T.ROAD);
-rooms.city = { x: 1, y: 1, w: W - 2, h: H - 2 };
+fill(18, 1, 2, 44, T.ROAD);
+fill(37, 1, 2, 44, T.ROAD);
+rooms.city = { x: 1, y: 1, w: W - 2, h: 45 };
 
 // ---------- top left: the jail ----------
 
@@ -106,7 +107,8 @@ prop("hoop", 29, 18, 1, 2);
 prop("bench", 22, 23, 3, 1);
 prop("bench", 22, 27, 3, 1);
 prop("fountain", 26, 24, 2, 2);
-prop("hotdog", 32, 18, 2, 1);
+prop("hotdog", 27, 27, 2, 1);
+prop("pond", 31, 17, 5, 4);
 building("aquarium", "AQUARIUM", 30, 24, 6, 4, T.CLINIC, [[32, 23]]);
 prop("tank", 31, 26, 2, 1);
 prop("tank", 34, 26, 2, 1);
@@ -147,6 +149,7 @@ prop("board", 31, 39, 4, 1);
 prop("bench", 22, 43, 3, 1);
 prop("dumpster", 21, 40, 2, 1);
 prop("dumpster", 34, 42, 2, 1);
+prop("drain", 27, 41, 2, 1);
 label("ALLEY", 28, 43.4);
 
 // ---------- bottom right: the lake ----------
@@ -154,6 +157,12 @@ label("ALLEY", 28, 43.4);
 fill(39, 32, 16, 13, T.GRASS);
 prop("lake", 41, 34, 12, 8);
 label("LAKE", 47, 43.6);
+
+// ---------- the boardwalk and the sea ----------
+
+fill(1, 45, W - 2, 1, T.BOARDWALK);
+fill(1, 46, W - 2, 4, T.WATER);
+prop("sea", 1, 46, W - 2, 4);
 
 // What each kind of prop does when you stand next to it and press E.
 // "train", "nap", "dig", "fish", "city" and "work" happen right on the map; "panel" opens a pop-up over it.
@@ -170,7 +179,10 @@ const ACTIONS = {
   graffiti: { label: "Gang wall", verb: "Gangs", kind: "panel", panel: "gangs" },
   "job-desk": { label: "Job desk", verb: "Find a job", kind: "panel", panel: "jobs" },
   tank: { label: "Fish tank", verb: "Your catch", kind: "panel", panel: "fishing" },
-  lake: { label: "Lake", verb: "Cast a line", kind: "fish" },
+  drain: { label: "Storm drain", verb: "Cast a line", kind: "fish", spot: "drain", note: "Sewer fish" },
+  pond: { label: "Koi pond", verb: "Cast a line", kind: "fish", spot: "pond", note: "+5% luck" },
+  lake: { label: "Lake", verb: "Cast a line", kind: "fish", spot: "lake", note: "+10% luck" },
+  sea: { label: "The sea", verb: "Cast a line", kind: "fish", spot: "sea", note: "+20% luck, level 5+" },
   bunk: { label: "Bed", verb: "Take a nap", kind: "nap" },
   "loose-tile": { label: "Loose floor tile", verb: "Dig", kind: "dig" },
   "diner-counter": { label: "Diner", verb: "Order a meal ($60)", kind: "city", action: "diner" },

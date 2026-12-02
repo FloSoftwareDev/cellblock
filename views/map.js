@@ -141,7 +141,7 @@ async function fish(action) {
   emote(game.me.id, "fish");
   const wait = new Promise((resolve) => setTimeout(resolve, 1300));
   try {
-    const [r] = await Promise.all([rpc("go_fishing"), wait]);
+    const [r] = await Promise.all([rpc("go_fishing", { spot: action.spot }), wait]);
     if (r.caught) {
       float(game.me.id, `${r.record ? "Record! " : ""}${r.fish} ${r.kg} kg`, RARITY_COLORS[r.rarity]);
       toast(r.message, "good");
@@ -289,7 +289,7 @@ function renderAction() {
   box.innerHTML = `
     <span class="action-label">${esc(action.label)}</span>
     <button class="primary" id="actionBtn">${esc(action.verb)}</button>
-    ${COSTS[action.action ?? action.kind] ? "<small>" + COSTS[action.action ?? action.kind] + "</small>" : ""}
+    ${COSTS[action.action ?? action.kind] ? "<small>" + COSTS[action.action ?? action.kind] + (action.note ? " · " + action.note : "") + "</small>" : ""}
     <kbd>E</kbd>`;
   document.getElementById("actionBtn").onclick = () => useAction(currentAction());
 }

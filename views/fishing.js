@@ -3,6 +3,7 @@ import { game, loadItems } from "../state.js";
 import { esc, money, act, sectionHeader, resultBanner } from "../ui.js";
 
 const RARITY = ["Common", "Uncommon", "Rare", "Legendary"];
+const SPOTS = { drain: "storm drain", pond: "koi pond", lake: "lake", sea: "sea" };
 let last = null;
 
 export async function render(view, { go }) {
@@ -27,7 +28,7 @@ export async function render(view, { go }) {
   const recordFor = Object.fromEntries(records.map((r) => [r.fish_id, r]));
 
   view.innerHTML = `
-    ${sectionHeader("Fish tank", "Cast at the lake. Your catch swims here until you sell it. Rain, fog and storms make the fish bite better.")}
+    ${sectionHeader("Fish tank", "Fish at the storm drain in the alley, the koi pond in the park, the lake or the sea off the boardwalk; each has its own fish. Your catch swims here until you sell it. Rain, fog and storms make the fish bite better.")}
     ${resultBanner(last)}
     <div class="tackle">
       <div><span>Rod</span><strong>${rod ? `${esc(rod.name)} (+${rod.luck}% luck)` : "None equipped"}</strong></div>
@@ -47,11 +48,11 @@ export async function render(view, { go }) {
             <span>Biggest ${g.best} kg</span>
           </div>
           <div class="row-action"><button class="secondary" data-sell="${g.f.id}">Sell for ${money(g.value)}</button></div>
-        </li>`).join("")}</ul>` : `<p class="empty">The tank is empty. Head to the lake with a rod and some bait.</p>`}
+        </li>`).join("")}</ul>` : `<p class="empty">The tank is empty. Head to the water with a rod and some bait.</p>`}
     </section>
     <section class="shelf">
       <h4>Record board</h4>
-      <p class="hint">The biggest of each kind ever pulled out of the pond.</p>
+      <p class="hint">The biggest of each kind ever caught, and where to find them.</p>
       <ul class="rows">${fish.map((f) => {
         const r = recordFor[f.id];
         return `
@@ -59,7 +60,8 @@ export async function render(view, { go }) {
           <span class="rarity r${f.rarity}">${RARITY[f.rarity]}</span>
           <div class="row-main">
             <strong>${esc(f.name)}</strong>
-            <span>${r ? `${r.kg} kg, caught by <button class="name-link" data-profile="${r.player_id}">${esc(r.holder.name)}</button>` : "Nobody has caught one yet"}</span>
+            <span>${r ? `${r.kg} kg, caught by <button class="name-link" data-profile="${r.player_id}">${esc(r.holder.name)}</button>` : "Nobody has caught one yet"}.
+              Found at the ${f.spots.map((s) => SPOTS[s]).join(", ")}.</span>
           </div>
         </li>`;
       }).join("")}</ul>

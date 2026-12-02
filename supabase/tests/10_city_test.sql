@@ -83,6 +83,7 @@ do $$ declare r json; begin
   assert r->>'found' in ('cash', 'bait', 'junk'), 'dumpster finds something';
 end $$;
 select pg_temp.expect_error($$select city_action('dumpster')$$, 'just went through it');
+reset role; update players set cash = 10000, energy = 1000 where name = 'Alice'; set role authenticated;
 do $$ declare r json; wins bigint := 0; scored int := 0; before int; begin
   for i in 1..400 loop
     r := city_action('fountain');
@@ -113,4 +114,24 @@ do $$ declare p players; begin
   perform private.arrest(p);
   assert (select cash = 450 and savings = 500 from players where name = 'Alice'), 'arrest takes cash, not savings';
 end $$;
+-- fishing spots: each spot only gives its own fish
+update players set level = 4, energy = 100000, max_energy = 100000, solitary_until = null where name = 'Alice';
+insert into inventory values ('00000000-0000-0000-0000-00000000000a', 'worms', 1000)
+  on conflict on constraint inventory_pkey do update set qty = 1000;
+set role authenticated;
+select pg_temp.expect_error($$select go_fishing('moon')$$, 'can''t fish there');
+select pg_temp.expect_error($$select go_fishing('sea')$$, 'level 5');
+reset role; update players set level = 5 where name = 'Alice'; set role authenticated;
+do $$ declare r json; spot text; begin
+  foreach spot in array array['drain', 'pond', 'lake', 'sea'] loop
+    for i in 1..60 loop
+      r := go_fishing(spot);
+      if (r->>'caught')::boolean then
+        assert exists (select 1 from fish where name = r->>'fish' and spot = any (spots)), format('%s came out of the %s', r->>'fish', spot);
+      end if;
+    end loop;
+  end loop;
+  raise notice 'PASS fishing spots';
+end $$;
+reset role;
 select 'CITY TESTS PASSED';

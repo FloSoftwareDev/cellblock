@@ -18,7 +18,7 @@ The whole game is a top-down city (`views/map.js`, with the layout in `map/world
 - **Park:** a hot dog stand, a wishing fountain and a basketball hoop.
 - **Dumpsters** in the alley: search them for cash or bait.
 - **Alley:** the fixer's board (crimes) and the gang wall (gangs).
-- **Lake:** cast a line with a rod and bait from the store. Your catch goes to the **fish tanks** in the aquarium in the park, where you sell it and see the record board.
+- **Fishing spots:** the storm drain in the alley, the koi pond in the park, the lake, and the sea off the boardwalk at the bottom of the map. Each has its own fish. Your catch goes to the **fish tanks** in the aquarium in the park, where you sell it and see the record board.
 - **Other players:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
 - **Jail** (top left, walled off): while you're locked up you're inside it. Nap on your bunk, lift the guard's pockets as he patrols, or dig from the loose tile in your cell and crawl out through a manhole across the street. The guard stops you digging when he's within 3 tiles.
 - **Hospital:** where you wake up after losing a fight.
@@ -44,7 +44,7 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Bank account:** deposit and withdraw at the bank teller. Money in the bank can't be lost in a fight, to a pickpocket or to the police.
 - **Around town:** hot dog $25 for +15 energy; diner $60 for +40 energy; wishing fountain $10 (2% chance of $250, 10% of $30); basketball 5 energy (60% to score, +1 speed); dumpster 5 energy once every 10 minutes ($5–40, 3 bread crumbs, or junk).
 - **Casino:** blackjack (3:2, dealer stands on 17, double down on your first two cards), video poker (Jacks or Better, royal flush pays 250×), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
-- **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod, bait and weather luck (cloudy +5, fog +10, rain +15, storm +35) raise the bite chance and the odds of rare fish. Nine fish across four rarities, each with a random weight; heavier fish are worth more.
+- **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod, bait, spot (drain +0, pond +5, lake +10, sea +20 and level 5+) and weather luck (cloudy +5, fog +10, rain +15, storm +35) raise the bite chance and the odds of rare fish. 18 fish across four rarities, each living at one or more spots (`fish.spots`), each with a random weight; heavier fish are worth more.
 - **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the store; a keyring lifted off the jail guard digs fastest. Only from your jail cell. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 more minutes inside and the tunnel loses 25%.
 - **Naps:** once every 30 minutes, +25% health and +25% energy, at home or in jail.
 - **Pickpocketing:** 5 energy. Players: speed sets your odds (20–85%), you take 1–3% of their cash, never your own gang; fail and it's 5 minutes in jail. The jail guard: 45% odds, $40–250 and an 8% chance of a keyring; fail and it's 10 more minutes.

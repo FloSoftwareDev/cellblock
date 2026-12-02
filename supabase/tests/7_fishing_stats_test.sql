@@ -16,7 +16,7 @@ declare caught int := 0; value bigint := 0; r json;
 begin
   perform create_gang('Anglers Club', 'AC');
   for i in 1..40 loop
-    r := go_fishing();
+    r := go_fishing('lake');
     if (r->>'caught')::boolean then caught := caught + 1; value := value + (r->>'value')::bigint; end if;
   end loop;
   perform sell_fish(null);

@@ -76,7 +76,7 @@ do $$ begin
   perform buy_item('stick-rod', 1);
   perform equip_item('stick-rod');
   perform buy_item('bread', 5);
-  perform go_fishing();
+  perform go_fishing('lake');
   raise notice 'PASS fishing';
 end $$;
 -- pickpocketing
