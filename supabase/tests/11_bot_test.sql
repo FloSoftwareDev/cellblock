@@ -48,6 +48,7 @@ do $$ declare r json; begin
   assert r->>'job' = 'Office' and r->>'job_rank' = 'Senior', 'job and rank (16 shifts = Senior)';
   assert r->>'jail_until' is not null and r->>'hospital_until' is null, 'jail status';
   assert (r->>'records')::int >= 1, 'record count';
+  assert json_array_length(r->'houses') = 0, 'no houses yet';
   r := bot_profile('222222222222222222');
   assert r->>'jail_until' is null, 'an old jail time is not shown';
   assert r->>'job' is null and r->>'job_rank' is null, 'no job';

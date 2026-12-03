@@ -57,6 +57,12 @@ end $$;
 reset role; update holdings set collected_at = now() - interval '2 days' where true; set role authenticated;
 select pg_temp.expect_error($$select collect_rent()$$, 'No rent to collect yet');
 
+-- the bot's profile shows the house, and that it's home
+do $$ declare hs json := bot_profile((select discord_id from players where id = auth.uid()))->'houses'; begin
+  assert json_array_length(hs) = 1 and hs->0->>'address' = '12 Hill Road' and (hs->0->>'home')::boolean, 'bot profile lists the home';
+  assert hs->0->'paid' is null, 'what was paid stays private';
+end $$;
+
 -- naps at home restore twice as much
 do $$ begin
   perform nap();
