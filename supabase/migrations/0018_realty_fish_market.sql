@@ -1,4 +1,4 @@
--- Cellblock database, migration 16: real estate and the fish market.
+-- Cellblock database, migration 18: real estate and the fish market.
 --
 -- Real estate: buy property at the realtor and collect rent, or live in one (naps then restore twice as much).
 -- Prices follow a housing index that changes every day (0.85-1.15). Rent is 0.8% of a property's list price a day,
