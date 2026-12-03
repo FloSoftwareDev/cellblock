@@ -60,6 +60,19 @@ Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) ca
 
 Every player has a `discord_id` (their Discord user id, from the login), so the game's players can later be matched to the clan bot's users for a shared economy.
 
+The clan bot reads the game through three read-only functions (`supabase/migrations/0016_bot_read.sql`), called with the publishable key, so the bot holds no secret key:
+
+- `bot_profile(discord_id)`: a player's public profile (level, stats, gear, job and rank, gang, jail or hospital time, records held), or null.
+- `bot_top(board, size)`: a leaderboard, best first: `level`, `cash`, `power` (strength + defense + speed) or `gangs` (members, total level, gang bank, turf and hourly income).
+- `bot_records()`: the fish record board.
+
+They only return what signed-in players can already see in the game; bank savings, inventories, catches and the event log stay private. The bot uses them for `/city profile`, `/city top` and `/city records`.
+
+`supabase/migrations/0017_bot_link.sql` links the game with the bot. These need the service role key, which lives only in the bot's own settings:
+
+- **Activity feed** (`city_feed`, read with `bot_feed(after_id)`): triggers record every catch and job shift, plus promotions, fish records, bank heists, getting caught, jailbreaks, won fights and turf raids. The bot posts the big moments in a Discord channel, counts game shifts as work days for its jobs, counts catches for its fishing quests and pass, and lets fights, heists and turf raids damage its weekly raid boss. No game function changed; the feed is built from the activity log, and `12_bot_link_test.sql` fails if one of those messages is reworded.
+- **Cash exchange** (`bot_exchange(discord_id, cash, xp, ref)`): moves game cash in or out when a player swaps bot XP for cash or back, at the rate the bot sets. A repeat with the same `ref` changes nothing, every transfer is kept in `bot_transfers` and shows in the player's activity, and nobody can move more than `settings.bot_exchange_daily` ($50,000 by default) each way per day. Set `settings.bot_exchange_open` to false to close it. You can't exchange from jail or hospital.
+
 ## Changing the database
 
 Database changes are numbered files in `supabase/migrations/`. Each one runs once, in order, on top of the previous ones. Never edit a migration that's already been applied; add a new one instead.
