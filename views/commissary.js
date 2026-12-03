@@ -20,7 +20,8 @@ let mode = "shop";
 // How much food you carry and how much fits: { held, cap }.
 function foodCarry(items, owned) {
   let held = 0;
-  let cap = POCKETS;
+  // Until the database has the backpack (migration 21), don't limit food on screen either.
+  let cap = Object.values(items).some((i) => i.kind === "bag") ? POCKETS : Infinity;
   for (const [id, qty] of Object.entries(owned)) {
     const item = items[id];
     if (!item || !qty) continue;
@@ -83,7 +84,7 @@ function shopHtml(items, owned) {
   return GROUPS.map((g) => `
     <section class="shelf">
       <h4>${g.title}</h4>
-      <p class="hint">${g.hint}${g.kind === "food" ? ` You're carrying <strong>${carry.held}/${carry.cap}</strong>.` : ""}</p>
+      <p class="hint">${g.hint}${g.kind === "food" && carry.cap !== Infinity ? ` You're carrying <strong>${carry.held}/${carry.cap}</strong>.` : ""}</p>
       <ul class="rows">${Object.values(items).filter((i) => i.kind === g.kind).map((i) => `
         <li class="row ${game.me.level < i.min_level ? "locked" : ""}">
           <div class="row-main">
