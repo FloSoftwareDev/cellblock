@@ -39,7 +39,7 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Crimes** cost energy and pay cash and xp. Get caught and you go to jail, unable to act.
 - **Jobs:** apply at the job desk (coffee shop from level 1, warehouse 3, garage 5, office 8). A shift costs 10 energy, once every 4 hours, and pays $120–320. After 5, 15 and 30 shifts in the same job you're promoted (Worker, Senior, Manager), each paying 40% more. Switching jobs starts you over.
 - **Gym:** 5 energy per session, +1 strength, defense or speed.
-- **Store:** weapons and armor add to your fight stats; one of each can be equipped. Food restores energy and medical supplies restore health, even while locked up.
+- **Store:** weapons and armor add to your fight stats; one of each can be equipped. Food restores energy and medical supplies restore health, even while locked up. Food has to be carried: your pockets hold 3, and a Little backpack ($500) holds 10. That limit covers the shop and the market; medical supplies aren't limited.
 - **Fights** cost 10 energy. The faster fighter swings first, strength sets damage, defense reduces it and speed helps dodge. The loser hands over 10% of their cash and spends 15 minutes in hospital. You can't attack your own gang.
 - **Getting out early:** post bail (jail) or pay the hospital for minutes left × level × $40.
 - **Daily bonus:** every 20 hours, $250 + $50 per level and +50 energy.
