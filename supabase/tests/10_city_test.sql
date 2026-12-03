@@ -98,6 +98,29 @@ do $$ declare r json; wins bigint := 0; scored int := 0; before int; begin
   assert (select speed from players where id = auth.uid()) = before + scored, 'every basket is +1 speed';
 end $$;
 
+-- parked cars and taxis
+reset role; update players set cash = 1000, energy = 1000, solitary_until = null where name = 'Alice'; set role authenticated;
+do $$ declare r json; caught int := 0; found bigint := 0; begin
+  for i in 1..60 loop
+    reset role; update players set solitary_until = null where name = 'Alice'; set role authenticated;
+    r := city_action('carjack');
+    if (r->>'caught')::boolean then
+      caught := caught + 1;
+      assert (select solitary_until > now() from players where id = auth.uid()), 'alarm means jail';
+    else
+      found := found + (r->>'cash')::bigint;
+    end if;
+  end loop;
+  assert caught between 1 and 25, format('alarm odds look wrong: %s of 60', caught);
+  raise notice 'PASS car break-ins: caught %, found $%', caught, found;
+end $$;
+reset role; update players set cash = 30, solitary_until = null where name = 'Alice'; set role authenticated;
+do $$ begin
+  perform city_action('taxi');
+  assert (select cash from players where id = auth.uid()) = 5, 'a taxi costs $25';
+end $$;
+select pg_temp.expect_error($$select city_action('taxi')$$, 'costs $25');
+
 -- the bank keeps money safe from fights, pickpockets and the police
 reset role; update players set cash = 1000, savings = 0 where name = 'Alice'; set role authenticated;
 select pg_temp.expect_error($$select bank_deposit(5000)$$, 'only have $1000');

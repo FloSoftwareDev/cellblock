@@ -209,6 +209,18 @@ function drawCourt(ctx) {
 
 // ---------- props ----------
 
+// Colors for each kind of house on the map.
+const HOUSE_STYLES = {
+  shack: { roof: "#8a7154", edge: "#5e4b36", wall: "#9a8a72" },
+  starter: { roof: "#b5523b", edge: "#7d3626", wall: "#e2d6bf" },
+  family: { roof: "#4f6f8f", edge: "#33495f", wall: "#ece4d2" },
+  duplex: { roof: "#6a8f5a", edge: "#476139", wall: "#ddd2bb" },
+  beach: { roof: "#4fa3b5", edge: "#2f7180", wall: "#f4efe3" },
+  mansion: { roof: "#3a3f45", edge: "#22262a", wall: "#f1ece0" },
+  apartments: { roof: "#9a5a45", edge: "#6d3d2e", window: "#a8c9d8" },
+  tower: { roof: "#5f8fae", edge: "#36586e", window: "#cfe6f2" },
+};
+
 // A wooden desk with an orange sign above it.
 function signedDesk(ctx, x, y, w, text) {
   PROP["bank-desk"](ctx, x, y, w);
@@ -611,6 +623,54 @@ const PROP = {
     ctx.fillStyle = "rgba(0,0,0,.25)";
     for (let i = 1; i < 4; i++) ctx.fillRect(x + 2 + i * ((w - 4) / 4), y + 12, 1.5, 14);
   },
+  // A house seen from above: walls, a pitched roof in the property's colors, windows and a front door.
+  house(ctx, x, y, w, h, p) {
+    const s = HOUSE_STYLES[p.style];
+    dropShadow(ctx, x + 3, y + 5, w - 6, h - 6, 6);
+    if (p.style === "tower" || p.style === "apartments") {
+      fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 4, vgrad(ctx, y, y + h, s.roof, s.edge));
+      const cols = Math.floor((w - 12) / 14);
+      const rows = Math.floor((h - 16) / 14);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        fillRR(ctx, x + 8 + c * 14, y + 8 + r * 14, 9, 8, 1.5, (r * 7 + c * 3) % 5 === 0 ? "#f6e3a2" : s.window);
+      }
+      fillRR(ctx, x + w / 2 - 8, y + h - 10, 16, 8, 2, "#3a3330");
+      return;
+    }
+    fillRR(ctx, x + 2, y + 6, w - 4, h - 8, 4, s.wall);
+    // roof: two slopes meeting at a ridge, the near slope lighter
+    fillRR(ctx, x, y, w, h * 0.62, 5, s.edge);
+    fillRR(ctx, x + 2, y + 2, w - 4, h * 0.3, 4, s.roof);
+    fillRR(ctx, x + 2, y + h * 0.3, w - 4, h * 0.3, 4, vgrad(ctx, y + h * 0.3, y + h * 0.62, s.roof, s.edge));
+    ctx.fillStyle = "rgba(0,0,0,.18)";
+    ctx.fillRect(x + 4, y + h * 0.3, w - 8, 1.5);
+    for (let i = 0; i < Math.floor(w / TILE); i++) fillRR(ctx, x + 8 + i * TILE, y + h * 0.7, 12, 9, 1.5, "#a8d5ef");
+    fillRR(ctx, x + w / 2 - 6, y + h - 14, 12, 12, 2, "#5b4636");
+    if (p.style === "mansion") {
+      fillRR(ctx, x + w - 46, y + h * 0.66, 38, h * 0.26, 4, "#6fb3c4");
+    }
+  },
+  "plot-sign"(ctx, x, y) {
+    fillRR(ctx, x + 14, y + 12, 4, 18, 1.5, "#5b4636");
+    dropShadow(ctx, x + 4, y + 4, 24, 14, 2);
+    fillRR(ctx, x + 4, y + 4, 24, 14, 2, "#f4f1ea");
+    fillRR(ctx, x + 6, y + 6, 20, 4, 1, "#e8661f");
+    ctx.fillStyle = "#5b4636";
+    ctx.fillRect(x + 8, y + 12, 16, 1.5);
+  },
+  "parked-car"(ctx, x, y, w, h, p) {
+    drawCar(ctx, x + TILE / 2, y, "right", p.color);
+  },
+  taxi(ctx, x, y) {
+    fillRR(ctx, x + 14, y + 10, 4, 20, 1.5, "#4a524e");
+    dropShadow(ctx, x + 3, y + 2, 26, 12, 3);
+    fillRR(ctx, x + 3, y + 2, 26, 12, 3, "#f2c14e");
+    ctx.font = "800 8px Archivo, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#1a221e";
+    ctx.fillText("TAXI", x + 16, y + 11);
+    ctx.textAlign = "start";
+  },
   "job-desk"(ctx, x, y, w) {
     signedDesk(ctx, x, y, w, "JOBS");
   },
@@ -736,7 +796,7 @@ export async function renderWorld(scale) {
   drawStreets(ctx);
   drawLabels(ctx);
   drawWallShadows(ctx);
-  for (const p of props) if (p.kind !== "graffiti") PROP[p.kind](ctx, p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE);
+  for (const p of props) if (p.kind !== "graffiti") PROP[p.kind](ctx, p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE, p);
   drawLights(ctx);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWall(x, y)) drawWall(ctx, x, y);
   drawBars(ctx);

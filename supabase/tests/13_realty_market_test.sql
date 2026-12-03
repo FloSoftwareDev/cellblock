@@ -26,16 +26,19 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
 -- buying
-select pg_temp.expect_error($$select buy_property('castle')$$, 'Unknown property');
+select pg_temp.expect_error($$select buy_property('castle')$$, 'Unknown house');
 do $$ declare m json; before bigint; price bigint; begin
   m := realty_market();
   assert (m->>'index')::numeric between 0.85 and 1.15, 'housing index in range';
-  price := (select (x->>'price')::bigint from json_array_elements(m->'properties') x where x->>'id' = 'starter');
+  assert json_array_length(m->'plots') = 16, 'sixteen houses on the map';
+  price := (select (x->>'price')::bigint from json_array_elements(m->'plots') x where x->>'id' = 'starter-1');
   select cash into before from players where id = auth.uid();
-  perform buy_property('starter');
+  perform buy_property('starter-1');
   assert (select cash from players where id = auth.uid()) = before - price, 'paid today''s price';
   assert json_array_length(realty_market()->'holdings') = 1, 'owned';
+  assert (select (x->>'mine')::boolean from json_array_elements(realty_market()->'plots') x where x->>'id' = 'starter-1'), 'shows as mine';
 end $$;
+select pg_temp.expect_error($$select buy_property('starter-1')$$, 'isn''t for sale');
 
 -- rent piles up for at most 3 days, and none on the place you live in
 reset role;
@@ -70,10 +73,19 @@ do $$ declare before bigint; m json; v bigint; begin
   assert (select home_id is null from players where id = auth.uid()), 'selling your home moves you out';
 end $$;
 select pg_temp.expect_error($$select sell_property(999999)$$, 'isn''t yours');
-do $$ begin
-  for i in 1..10 loop perform buy_property('shack'); end loop;
+reset role; update players set cash = 100000000 where name = 'Alice'; set role authenticated;
+do $$ declare pl text; begin
+  for pl in select id from plots order by sort limit 10 loop perform buy_property(pl); end loop;
 end $$;
-select pg_temp.expect_error($$select buy_property('shack')$$, 'at most 10');
+select pg_temp.expect_error($$select buy_property('beach-3')$$, 'at most 10');
+-- another player sees the owner on the map
+reset role; update players set solitary_until = null, infirmary_until = null, cash = 100000000 where name = 'Bob';
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  assert (select x->>'owner' from json_array_elements(realty_market()->'plots') x where x->>'id' = 'tower') = 'Alice', 'owner shows';
+end $$;
+select pg_temp.expect_error($$select buy_property('tower')$$, 'isn''t for sale');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
 -- the fish market
 reset role;

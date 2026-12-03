@@ -2,7 +2,7 @@
 import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
-import { W, H, rooms, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
+import { W, H, rooms, PLOTS, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
 import { weatherAt } from "../map/weather.js";
 import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCar } from "../map/draw.js";
 
@@ -37,6 +37,9 @@ let dpr = 1;
 let shownAction = "unset";
 let myTag = null;
 let minimapOn = window.innerWidth > 760; // M toggles it
+const plotInfo = new Map(); // plot id -> { address, owner, mine }
+let plotTimer = null;
+let honkedAt = 0;
 
 // ---------- positions ----------
 
@@ -55,8 +58,25 @@ function placeMe(confinedTo, from) {
   me = { x: spawn.x, y: spawn.y, fromX: spawn.x, fromY: spawn.y, t: 1, facing: "down", path: [], confinedTo };
 }
 
+// Is a car driving through this tile right now? Cars are about two tiles long.
+function carAt(x, y, now) {
+  return PATROLS.some((pt) => {
+    if (pt.kind !== "car") return false;
+    const g = patrolPosition(pt, now);
+    const across = g.facing === "left" || g.facing === "right";
+    return Math.abs(across ? x - g.x : y - g.y) < 1.4 && Math.abs(across ? y - g.y : x - g.x) < 0.6;
+  });
+}
+
+function honk() {
+  if (Date.now() - honkedAt < 1500) return;
+  honkedAt = Date.now();
+  float(game.me.id, "Beep beep!", "#f2c14e");
+}
+
 function stepTo(nx, ny, facing) {
   me.facing = facing;
+  if (me.confinedTo === "city" && carAt(nx, ny, Date.now())) { honk(); return false; }
   if (busy || !walkable(nx, ny, me.confinedTo)) return false;
   Object.assign(me, { fromX: me.x, fromY: me.y, x: nx, y: ny, t: 0, pose: null });
   send();
@@ -259,6 +279,7 @@ function useAction(action) {
   if (action.kind === "dig") return dig();
   if (action.kind === "escape") return transition("Crawling through the tunnel...", async () => { toast((await rpc("escape_prison")).message, "good"); });
   if (action.kind === "city") return cityAction(action.action);
+  if (action.kind === "plot") return hooks.openPanel("house", action.prop.plot);
   if (action.kind === "work") return workShift(action.job);
   if (action.kind === "pick" || action.kind === "pick-guard") return pickpocket(action.target);
   hooks.openPanel(action.panel);
@@ -268,6 +289,10 @@ function useAction(action) {
 function currentAction() {
   const action = actionAt(me.x, me.y);
   if (action?.kind === "dig" && game.me.tunnel >= 100) return { ...action, verb: "Crawl through the tunnel", kind: "escape" };
+  if (action?.kind === "plot") {
+    const info = plotInfo.get(action.prop.plot);
+    return { ...action, label: info?.address ?? "House", verb: !info?.owner ? "For sale" : info.mine ? "Your house" : `${info.owner}'s house` };
+  }
   if (action) return action;
   if (me.confinedTo === "solitary" && guards(Date.now()).some((g) => distance(g, me) <= 1)) {
     return { label: "Guard", verb: "Pickpocket", kind: "pick-guard", target: "guard" };
@@ -412,6 +437,16 @@ function draw() {
     drawLabel(ctx, s.x, s.y, you ? game.me.name : o.name, you ? null : o.tag);
     if (o.bubble && o.bubble.until > now) drawBubble(ctx, s.x, s.y, o.bubble.text);
   }
+  // owner names over the houses, or "For sale"
+  for (const pl of PLOTS) {
+    const info = plotInfo.get(pl.id);
+    if (!info) continue;
+    const sx = (pl.x + pl.w / 2 - 0.5) * TILE - ox;
+    const sy = (pl.y + 0.5) * TILE - oy;
+    if (sx < -100 || sy < -40 || sx > cam.vw + 100 || sy > cam.vh + 40) continue;
+    drawLabel(ctx, sx, sy, info.owner ?? "For sale", null);
+  }
+  if (me.confinedTo === "city" && carAt(me.x, me.y, now)) honk();
   floats = floats.filter((f) => now - f.start < FLOAT_MS);
   for (const f of floats) {
     const who = personById(f.id);
@@ -527,6 +562,29 @@ function onClick(e) {
   me.path = target ? findPath({ x: me.x, y: me.y }, target, me.confinedTo) ?? [] : [];
 }
 
+// ---------- houses and taxis ----------
+
+// Who owns each house on the map. Refreshed every 30 seconds and whenever a pop-up closes.
+export async function refreshPlots() {
+  const [plots, holdings] = await Promise.all([
+    select(supabase.from("plots").select("id, address")),
+    select(supabase.from("holdings").select("plot_id, player_id, owner:players!holdings_player_id_fkey(name)")),
+  ]);
+  const owners = Object.fromEntries(holdings.map((h) => [h.plot_id, h]));
+  for (const pl of plots) {
+    const h = owners[pl.id];
+    plotInfo.set(pl.id, { address: pl.address, owner: h?.owner.name ?? null, mine: h?.player_id === game.me.id });
+  }
+}
+
+// After paying for a taxi: a short fade, then step out at the stand.
+export function taxiTo(stand) {
+  return transition("Taking a taxi...", async () => {
+    Object.assign(me, { x: stand.ax, y: stand.ay, fromX: stand.ax, fromY: stand.ay, t: 1, path: [] });
+    send();
+  });
+}
+
 // ---------- lifecycle ----------
 
 export async function start(container, appHooks) {
@@ -562,6 +620,8 @@ export async function start(container, appHooks) {
   frame = requestAnimationFrame(loop);
   canvas.focus();
 
+  await refreshPlots();
+  plotTimer = setInterval(refreshPlots, 30000);
   const tag = game.me.gang_id ? (await select(supabase.from("gangs").select("tag").eq("id", game.me.gang_id).single())).tag : null;
   myTag = tag;
   if (canvas) connect(tag);
@@ -570,6 +630,7 @@ export async function start(container, appHooks) {
 export function stop() {
   cancelAnimationFrame(frame);
   clearInterval(heartbeat);
+  clearInterval(plotTimer);
   window.removeEventListener("resize", sizeCanvas);
   window.removeEventListener("keydown", onKeyDown);
   window.removeEventListener("keyup", onKeyUp);

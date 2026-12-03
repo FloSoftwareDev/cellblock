@@ -15,13 +15,16 @@ import * as jobs from "./views/jobs.js";
 import * as bank from "./views/bank.js";
 import * as realty from "./views/realty.js";
 import * as market from "./views/market.js";
+import * as house from "./views/house.js";
+import * as taxi from "./views/taxi.js";
 import { weatherAt } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
+let panelArg = null; // what the panel is about, e.g. which house
 
 // ---------- screens ----------
 
@@ -91,12 +94,13 @@ function renderShell() {
 // ---------- panels ----------
 
 async function renderPanel() {
-  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile });
+  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile, close: closePanel, arg: panelArg });
 }
 
-async function openPanel(key) {
+async function openPanel(key, arg = null) {
   if (panel) PANELS[panel].leave?.();
   panel = key;
+  panelArg = arg;
   const el = document.getElementById("panel");
   el.hidden = false;
   document.getElementById("panelBody").scrollTop = 0;
@@ -109,6 +113,7 @@ function closePanel() {
   PANELS[panel].leave?.();
   panel = null;
   document.getElementById("panel").hidden = true;
+  world.refreshPlots();
   document.getElementById("mapCanvas")?.focus();
 }
 

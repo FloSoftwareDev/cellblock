@@ -1,7 +1,8 @@
 // The map: a city you roam, as a grid of tiles, solid props, and the things you can use by walking up to them.
-// Roads split it into nine blocks. The jail sits in the top-left block, walled off from the street.
+// Roads split it into twelve blocks. The jail sits in the top-left block, walled off from the street; the suburbs,
+// with houses players can buy, fill the column on the right.
 
-export const W = 56;
+export const W = 76;
 export const H = 51;
 
 // Tile kinds. Walls and bars block movement; doors and floors don't.
@@ -18,8 +19,16 @@ function fill(x, y, w, h, kind) {
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) tiles[j][i] = kind;
 }
 
-function prop(kind, x, y, w = 1, h = 1) {
-  props.push({ kind, x, y, w, h });
+function prop(kind, x, y, w = 1, h = 1, extra = {}) {
+  props.push({ kind, x, y, w, h, ...extra });
+}
+
+// A house players can buy (plot ids match public.plots), with its sign out front.
+export const PLOTS = [];
+function house(id, style, x, y, w, h, signX, signY) {
+  prop("house", x, y, w, h, { plot: id, style });
+  prop("plot-sign", signX, signY, 1, 1, { plot: id });
+  PLOTS.push({ id, x, y, w, h });
 }
 
 function label(text, x, y) {
@@ -38,12 +47,13 @@ function building(id, name, x, y, w, h, kind, doors) {
 
 // ---------- streets ----------
 
-// Nine blocks in rows 1-44, then the boardwalk along the sea.
+// Twelve blocks in rows 1-44, then the boardwalk along the sea.
 fill(1, 1, W - 2, 44, T.PAVEMENT);
 fill(1, 14, W - 2, 2, T.ROAD);
 fill(1, 30, W - 2, 2, T.ROAD);
 fill(18, 1, 2, 44, T.ROAD);
 fill(37, 1, 2, 44, T.ROAD);
+fill(55, 1, 2, 44, T.ROAD);
 rooms.city = { x: 1, y: 1, w: W - 2, h: 45 };
 
 // ---------- top left: the jail ----------
@@ -159,6 +169,45 @@ prop("lake", 41, 34, 12, 7);
 label("LAKE", 47, 33.4);
 prop("fish-market", 42, 43, 7, 1);
 
+// ---------- the suburbs: lawns, sidewalks along the roads, and houses for sale ----------
+
+for (const [y, h] of [[1, 13], [16, 14], [32, 13]]) fill(57, y, W - 58, h, T.GRASS);
+fill(57, 1, 1, 44, T.PAVEMENT);
+for (const y of [13, 16, 29, 32]) fill(57, y, W - 58, 1, T.PAVEMENT);
+house("tower", "tower", 58, 2, 5, 6, 60, 8);
+house("apartments", "apartments", 65, 2, 5, 5, 67, 7);
+house("family-1", "family", 71, 2, 3, 3, 72, 5);
+house("mansion", "mansion", 59, 18, 6, 4, 61, 22);
+house("duplex-1", "duplex", 67, 17, 4, 3, 68, 20);
+house("family-2", "family", 72, 17, 3, 3, 73, 20);
+house("starter-1", "starter", 59, 25, 3, 2, 60, 27);
+house("starter-2", "starter", 63, 25, 3, 2, 64, 27);
+house("duplex-2", "duplex", 67, 24, 4, 3, 68, 27);
+house("family-3", "family", 72, 24, 3, 3, 73, 27);
+house("shack-1", "shack", 59, 34, 2, 2, 59, 36);
+house("shack-2", "shack", 62, 34, 2, 2, 62, 36);
+house("starter-3", "starter", 65, 34, 3, 2, 66, 36);
+house("beach-1", "beach", 59, 40, 3, 3, 60, 43);
+house("beach-2", "beach", 64, 40, 3, 3, 65, 43);
+house("beach-3", "beach", 69, 40, 3, 3, 70, 43);
+label("SUBURBS", 66, 31 + 0.4);
+
+// ---------- parked cars and taxi stands ----------
+
+prop("parked-car", 24, 12, 2, 1, { color: "#7a3b2e" });
+prop("parked-car", 41, 12, 2, 1, { color: "#3f6f9f" });
+prop("parked-car", 70, 13, 2, 1, { color: "#e9e5db" });
+prop("parked-car", 70, 32, 2, 1, { color: "#c9a227" });
+
+// Taxi stands: the sign, and the tile you step out onto when a taxi drops you there.
+export const TAXI_STANDS = [
+  { name: "Downtown", x: 28, y: 12, ax: 28, ay: 11 },
+  { name: "Park", x: 20, y: 19, ax: 20, ay: 20 },
+  { name: "Lake", x: 51, y: 43, ax: 52, ay: 43 },
+  { name: "Suburbs", x: 58, y: 13, ax: 57, ay: 12 },
+];
+for (const t of TAXI_STANDS) prop("taxi", t.x, t.y);
+
 // ---------- the boardwalk and the sea ----------
 
 fill(1, 45, W - 2, 1, T.BOARDWALK);
@@ -182,6 +231,9 @@ const ACTIONS = {
   tank: { label: "Fish tank", verb: "Your catch", kind: "panel", panel: "fishing" },
   "fish-market": { label: "Fish market", verb: "Sell your catch", kind: "panel", panel: "market" },
   "realty-desk": { label: "Realtor", verb: "Property", kind: "panel", panel: "realty" },
+  "plot-sign": { label: "House", verb: "Look", kind: "plot" },
+  "parked-car": { label: "Parked car", verb: "Break in", kind: "city", action: "carjack" },
+  taxi: { label: "Taxi stand", verb: "Call a taxi ($25)", kind: "panel", panel: "taxi" },
   drain: { label: "Storm drain", verb: "Cast a line", kind: "fish", spot: "drain", note: "Sewer fish" },
   pond: { label: "Koi pond", verb: "Cast a line", kind: "fish", spot: "pond", note: "+5% luck" },
   lake: { label: "Lake", verb: "Cast a line", kind: "fish", spot: "lake", note: "+10% luck" },
@@ -209,11 +261,12 @@ export const LOCKUP_EXIT = { solitary: { x: 9, y: 15 }, infirmary: { x: 13, y: 1
 // Routes walked or driven back and forth (tile waypoints): the jail guard, and traffic on the roads.
 export const PATROLS = [
   { kind: "guard", speed: 1.6, points: [[2, 7], [16, 7]] },
-  { kind: "car", color: "#c2412d", speed: 3, points: [[1, 14], [54, 14]] },
-  { kind: "car", color: "#3f7fbf", speed: 2.4, points: [[54, 15], [1, 15]] },
+  { kind: "car", color: "#c2412d", speed: 3, points: [[1, 14], [74, 14]] },
+  { kind: "car", color: "#3f7fbf", speed: 2.4, points: [[74, 15], [1, 15]] },
   { kind: "car", color: "#e3c04a", speed: 2.6, points: [[38, 1], [38, 44]] },
   { kind: "car", color: "#e9e5db", speed: 2.2, points: [[18, 44], [18, 1]] },
-  { kind: "car", color: "#6a8f3a", speed: 3.2, points: [[54, 31], [1, 31]] },
+  { kind: "car", color: "#6a8f3a", speed: 3.2, points: [[74, 31], [1, 31]] },
+  { kind: "car", color: "#8a4fb0", speed: 2.4, points: [[56, 1], [56, 44]] },
 ];
 
 // ---------- queries ----------

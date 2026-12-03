@@ -9,10 +9,13 @@ A browser game for the clan: roam the city, work a job, commit crimes, train, ge
 
 ## The city
 
-The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into nine blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. Cars drive the roads. A minimap in the corner (M toggles it, desktop only by default) shows traffic, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
+The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into twelve blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. Cars drive the roads. A minimap in the corner (M toggles it, desktop only by default) shows traffic, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
 
 - **Apartments:** where you start. The beds take a nap (+25% health and energy, every 30 minutes).
-- **City hall:** the job desk (jobs) and the notice board (rankings). **Realtor** (next to the bank): buy property and collect rent. **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
+- **City hall:** the job desk (jobs) and the notice board (rankings). **Realtor** (next to the bank): every house for sale, and your properties.
+- **Suburbs** (the right-hand column): 16 houses, from shacks to an office tower, plus beach houses by the boardwalk. Walk up to a house's sign to buy it or manage it; owners' names show over their roofs. Each house has one owner (`public.plots`).
+- **Parked cars:** break in for what's in the glovebox. **Taxi stands** (downtown, park, lake, suburbs): $25 to any other stand.
+- **Traffic** blocks you: you can't walk into a moving car, and it honks. **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
 - **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed.
 - **Store counter:** shop and market. **Casino:** card tables and slot machines. **Diner:** a meal for energy. **Bank:** the teller keeps your money safe; or rob the vault (level 5+).
 - **Park:** a hot dog stand, a wishing fountain and a basketball hoop.
@@ -42,12 +45,12 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Daily bonus:** every 20 hours, $250 + $50 per level and +50 energy.
 - **Bank heist:** level 5+, 30 energy. Success (40%, +2% per level above 5, at most 75%) pays $4,000–15,000. Failure: 45 minutes in jail and 10% of your cash confiscated.
 - **Bank account:** deposit and withdraw at the bank teller. Money in the bank can't be lost in a fight, to a pickpocket or to the police.
-- **Around town:** hot dog $25 for +15 energy; diner $60 for +40 energy; wishing fountain $10 (2% chance of $250, 10% of $30); basketball 5 energy (60% to score, +1 speed); dumpster 5 energy once every 10 minutes ($5–40, 3 bread crumbs, or junk).
+- **Around town:** parked car 10 energy (55% $20–150, 15% the alarm: 10 minutes in jail); taxi $25; hot dog $25 for +15 energy; diner $60 for +40 energy; wishing fountain $10 (2% chance of $250, 10% of $30); basketball 5 energy (60% to score, +1 speed); dumpster 5 energy once every 10 minutes ($5–40, 3 bread crumbs, or junk).
 - **Casino:** blackjack (3:2, dealer stands on 17, double down on your first two cards), video poker (Jacks or Better, royal flush pays 250×), European roulette, slots (three of a kind pays 9× to 300×) and dice (pick a number, win 95/number × your bet). All return a bit under 100% on average.
 - **Fishing:** a cast costs 10 energy and one bait (your best one is used). Rod, bait, spot (drain +0, pond +5, lake +10, sea +20 and level 5+) and weather luck (cloudy +5, fog +10, rain +15, storm +35) raise the bite chance and the odds of rare fish. 18 fish across four rarities, each living at one or more spots (`fish.spots`), each with a random weight; heavier fish are worth more.
 - **Tunnel:** buy a spoon ($300) or shovel ($5,000, level 5) at the store; a keyring lifted off the jail guard digs fastest. Only from your jail cell. Each dig costs 15 energy and adds 6–12% plus half the tool's luck. 10% of the time you're caught: 20 more minutes inside and the tunnel loses 25%.
 - **Naps:** once every 30 minutes, +25% health and +25% energy (+50% if you live in a property you own), anywhere, even in jail.
-- **Real estate:** eight properties from a $5,000 shack to a $1.5M office tower, up to 10 each. Prices follow a housing index that changes daily (85–115% of list). Rent is 0.8% of list price a day and piles up for at most 3 days, so collect it at the realtor. Live in one of yours to double your naps (it earns no rent while you do). Selling pays today's price minus 5%.
+- **Real estate:** 16 houses on the map in eight kinds, from a $5,000 shack to a $1.5M office tower, each with one owner; up to 10 per player. Prices follow a housing index that changes daily (85–115% of list). Rent is 0.8% of list price a day and piles up for at most 3 days, so collect it at the realtor. Live in one of yours to double your naps (it earns no rent while you do). Selling pays today's price minus 5%.
 - **Fish market:** four vendors. Every 6 hours each rarity's price drifts between ×0.5 and ×1.5, and each vendor wants fish from one spot (+25%). Old Salty pays +25% for commons and uncommons, Chef Sato +30% for rares, the Collector +30% for legendaries; the Cannery pays a steady 90% whatever the market does.
 - **Pickpocketing:** 5 energy. Players: speed sets your odds (20–85%), you take 1–3% of their cash, never your own gang; fail and it's 5 minutes in jail. The jail guard: 45% odds, $40–250 and an 8% chance of a keyring; fail and it's 10 more minutes.
 - **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded. Gangs raid parts of town for hourly income.
