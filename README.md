@@ -60,6 +60,14 @@ Players with `is_admin` get an **Admin** button. The panel (`views/admin.js`) ca
 
 Every player has a `discord_id` (their Discord user id, from the login), so the game's players can later be matched to the clan bot's users for a shared economy.
 
+The clan bot reads the game through three read-only functions (`supabase/migrations/0016_bot_read.sql`), called with the publishable key, so the bot holds no secret key:
+
+- `bot_profile(discord_id)`: a player's public profile (level, stats, gear, job and rank, gang, jail or hospital time, records held), or null.
+- `bot_top(board, size)`: a leaderboard, best first: `level`, `cash`, `power` (strength + defense + speed) or `gangs` (members, total level, gang bank, turf and hourly income).
+- `bot_records()`: the fish record board.
+
+They only return what signed-in players can already see in the game; bank savings, inventories, catches and the event log stay private. The bot uses them for `/city profile`, `/city top` and `/city records`.
+
 ## Changing the database
 
 Database changes are numbered files in `supabase/migrations/`. Each one runs once, in order, on top of the previous ones. Never edit a migration that's already been applied; add a new one instead.
