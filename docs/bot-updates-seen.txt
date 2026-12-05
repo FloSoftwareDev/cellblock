@@ -1,5 +1,5 @@
 # The clan bot's update log (cor-caine/ClanRankings, bot/botinfo.py) as last checked for Cellblock follow-ups.
 # A scheduled check reads the bot's new entries after this one and follows up in the game where it fits.
-last_entry=2026-12-04zzzz
-bot_commit=7f3cd75
+last_entry=2026-12-05as
+bot_commit=1b83937
 checked=2026-12-05

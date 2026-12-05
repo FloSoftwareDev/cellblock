@@ -25,3 +25,12 @@ export function isNight(ms) {
   const h = Number(amsterdamHour.format(ms));
   return h >= 22 || h < 6;
 }
+
+// The armoured bank truck drives through town on Tuesdays and Fridays, 19:00-19:45 Amsterdam time
+// (private.truck_run in the database).
+const amsterdamDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+
+export function truckInTown(ms) {
+  const parts = Object.fromEntries(amsterdamDay.formatToParts(ms).map((p) => [p.type, p.value]));
+  return (parts.weekday === "Tue" || parts.weekday === "Fri") && Number(parts.hour) === 19 && Number(parts.minute) < 45;
+}

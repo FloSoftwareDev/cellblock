@@ -258,6 +258,9 @@ export const SPAWN = { x: 9, y: 27 };
 export const LOCKUP_SPAWN = { solitary: { x: 3, y: 7 }, infirmary: { x: 12, y: 19 } };
 export const LOCKUP_EXIT = { solitary: { x: 9, y: 15 }, infirmary: { x: 13, y: 15 } };
 
+// The armoured bank truck's route while it's in town (see truckInTown in map/weather.js).
+export const BANK_TRUCK = { kind: "truck", speed: 1.2, points: [[1, 15], [74, 15]] };
+
 // Routes walked or driven back and forth (tile waypoints): the jail guard, and traffic on the roads.
 export const PATROLS = [
   { kind: "guard", speed: 1.6, points: [[2, 7], [16, 7]] },

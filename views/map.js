@@ -2,8 +2,8 @@
 import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
-import { W, H, rooms, PLOTS, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
-import { weatherAt, isNight } from "../map/weather.js";
+import { W, H, rooms, PLOTS, BANK_TRUCK, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
+import { weatherAt, isNight, truckInTown } from "../map/weather.js";
 import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCar } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
@@ -16,7 +16,7 @@ const RARITY_COLORS = ["#cfcbc2", "#8fc79b", "#7fc4ef", "#f2c14e"];
 const GUARD_SIGHT = 3; // tiles: you can't dig with a guard this close
 const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", nap: "+25% health and energy", pick: "5 energy", "pick-guard": "5 energy",
   diner: "+40 energy", hotdog: "+15 energy", fountain: "2% chance of $250", hoops: "5 energy", dumpster: "5 energy",
-  heist: "30 energy, risky", work: "10 energy" };
+  heist: "30 energy, risky", work: "10 energy", truck: "10 energy, one try per truck" };
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
@@ -58,10 +58,14 @@ function placeMe(confinedTo, from) {
   me = { x: spawn.x, y: spawn.y, fromX: spawn.x, fromY: spawn.y, t: 1, facing: "down", path: [], confinedTo };
 }
 
+// The cars on the road right now: traffic, plus the bank truck while it's in town.
+function vehicles(now) {
+  return PATROLS.filter((pt) => pt.kind === "car").concat(truckInTown(now) ? [BANK_TRUCK] : []);
+}
+
 // Is a car driving through this tile right now? Cars are about two tiles long.
 function carAt(x, y, now) {
-  return PATROLS.some((pt) => {
-    if (pt.kind !== "car") return false;
+  return vehicles(now).some((pt) => {
     const g = patrolPosition(pt, now);
     const across = g.facing === "left" || g.facing === "right";
     return Math.abs(across ? x - g.x : y - g.y) < 1.4 && Math.abs(across ? y - g.y : x - g.x) < 0.6;
@@ -263,6 +267,15 @@ function workShift(job) {
   });
 }
 
+function robTruck() {
+  return perform("lift", async () => {
+    const r = await rpc("rob_truck");
+    if (r.caught) return arrested(r.message);
+    toast(r.message, "good");
+    float(game.me.id, "+$" + r.cash, "#8fc79b");
+  });
+}
+
 function pickpocket(targetId) {
   return perform(null, async () => {
     const r = targetId === "guard" ? await rpc("pickpocket_guard") : await rpc("pickpocket", { target_id: targetId });
@@ -280,6 +293,7 @@ function useAction(action) {
   if (action.kind === "escape") return transition("Crawling through the tunnel...", async () => { toast((await rpc("escape_prison")).message, "good"); });
   if (action.kind === "city") return cityAction(action.action);
   if (action.kind === "plot") return hooks.openPanel("house", action.prop.plot);
+  if (action.kind === "truck") return robTruck();
   if (action.kind === "work") return workShift(action.job);
   if (action.kind === "pick" || action.kind === "pick-guard") return pickpocket(action.target);
   hooks.openPanel(action.panel);
@@ -294,6 +308,9 @@ function currentAction() {
     return { ...action, label: info?.address ?? "House", verb: !info?.owner ? "For sale" : info.mine ? "Your house" : `${info.owner}'s house` };
   }
   if (action) return action;
+  if (me.confinedTo === "city" && truckInTown(Date.now()) && distance(patrolPosition(BANK_TRUCK, Date.now()), me) <= 1.5) {
+    return { label: "Armoured truck", verb: "Rob it", kind: "truck" };
+  }
   if (me.confinedTo === "solitary" && guards(Date.now()).some((g) => distance(g, me) <= 1)) {
     return { label: "Guard", verb: "Pickpocket", kind: "pick-guard", target: "guard" };
   }
@@ -421,6 +438,11 @@ function draw() {
     if (gx < -80 || gy < -80 || gx > cam.vw + 80 || gy > cam.vh + 80) continue;
     if (pt.kind === "guard") drawGuard(ctx, gx, gy, g.facing, (now % 1000) / 1000);
     else drawCar(ctx, gx, gy, g.facing, pt.color);
+  }
+  if (truckInTown(now)) {
+    const t = patrolPosition(BANK_TRUCK, now);
+    drawCar(ctx, t.x * TILE - ox, t.y * TILE - oy, t.facing, "#4a5a52");
+    drawLabel(ctx, t.x * TILE - ox, t.y * TILE - oy + 6, "Bank truck", null);
   }
   const people = [...others.entries()].map(([id, o]) => ({ id, o, p: at(o) }));
   people.push({ id: game.me.id, o: me, p: pos, you: true });
