@@ -16,7 +16,7 @@ The whole game is a top-down city (`views/map.js`, with the layout in `map/world
 - **Suburbs** (the right-hand column): 16 houses, from shacks to an office tower, plus beach houses by the boardwalk. Walk up to a house's sign to buy it or manage it; owners' names show over their roofs. Each house has one owner (`public.plots`).
 - **Parked cars:** break in for what's in the glovebox. **Taxi stands** (downtown, park, lake, suburbs): $25 to any other stand.
 - **Traffic** blocks you: you can't walk into a moving car, and it honks.
-- **Bank truck:** Tuesdays and Fridays, 19:00–19:45 Amsterdam time (like the clan bot's bank truck), an armoured truck drives along the main road. Walk up to it to rob it: one try per player per run, 10 energy, 25% for $3,000–8,000, otherwise 30 minutes in jail. **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
+- **Bank truck:** Tuesdays and Fridays, 19:00–19:45 Amsterdam time (like the clan bot's bank truck), an armoured truck drives along the main road. Walk up to it to rob it: one try per player per run, 10 energy, 25% for $3,000–8,000, otherwise 30 minutes in jail. Successful robberies go into the clan bot's feed (kind `truck`). **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
 - **Gym:** the bench press trains strength, the weight rack defense and the punching bag speed.
 - **Store counter:** shop and market. **Casino:** card tables and slot machines. **Diner:** a meal for energy. **Bank:** the teller keeps your money safe; or rob the vault (level 5+).
 - **Park:** a hot dog stand, a wishing fountain and a basketball hoop.

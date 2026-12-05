@@ -52,4 +52,9 @@ do $$ begin
   assert (select count(*) from truck_attempts where run = '2026-12-08') = 1, 'one try per player per run';
 end $$;
 reset role;
+-- a successful robbery reaches the bot's feed
+insert into events (player_id, text) values ('00000000-0000-0000-0000-00000000000a', 'You robbed the armoured truck for $4321.');
+do $$ begin
+  assert (select data->>'cash' from city_feed where kind = 'truck' order by id desc limit 1) = '4321', 'truck robbery in the feed';
+end $$;
 select 'TRUCK TESTS PASSED';
