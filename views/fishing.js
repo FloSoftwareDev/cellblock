@@ -55,9 +55,9 @@ export async function render(view, { go }) {
         <li class="row">
           <span class="rarity r${f.rarity}">${RARITY[f.rarity]}</span>
           <div class="row-main">
-            <strong>${esc(f.name)}</strong>
+            <strong>${esc(f.name)}${f.night ? " 🌙" : ""}</strong>
             <span>${r ? `${r.kg} kg, caught by <button class="name-link" data-profile="${r.player_id}">${esc(r.holder.name)}</button>` : "Nobody has caught one yet"}.
-              Found at the ${f.spots.map((s) => SPOTS[s]).join(", ")}.</span>
+              Found at the ${f.spots.map((s) => SPOTS[s]).join(", ")}${f.night ? ", only from 10 PM to 6 AM" : ""}.</span>
           </div>
         </li>`;
       }).join("")}</ul>

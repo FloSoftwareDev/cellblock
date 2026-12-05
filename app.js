@@ -17,7 +17,7 @@ import * as realty from "./views/realty.js";
 import * as market from "./views/market.js";
 import * as house from "./views/house.js";
 import * as taxi from "./views/taxi.js";
-import { weatherAt } from "./map/weather.js";
+import { weatherAt, isNight } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
 const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi };
@@ -197,7 +197,7 @@ function renderWeather() {
   const el = document.getElementById("weather");
   if (!el) return;
   const w = weatherAt(Date.now());
-  el.textContent = `${w.icon} ${w.name}${w.luck ? ` · +${w.luck}% fishing luck` : ""}`;
+  el.textContent = `${w.icon} ${w.name}${w.luck ? ` · +${w.luck}% fishing luck` : ""}${isNight(Date.now()) ? " · 🌙 night fish biting" : ""}`;
 }
 
 async function renderHud(me) {

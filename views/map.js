@@ -3,7 +3,7 @@ import { supabase, rpc, select } from "../api.js";
 import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
 import { W, H, rooms, PLOTS, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
-import { weatherAt } from "../map/weather.js";
+import { weatherAt, isNight } from "../map/weather.js";
 import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCar } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
@@ -454,8 +454,25 @@ function draw() {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (me.confinedTo === "city") drawWeather(ctx, now);
+  if (isNight(now)) drawNight(ctx);
   ctx.drawImage(vignette, 0, 0);
   if (minimapOn) drawMinimap(ctx, now);
+}
+
+// After dark the city goes deep blue, with a pool of light around you so you can still see where you walk.
+function drawNight(ctx) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const cam = camera(at(me));
+  const z = zoom();
+  const p = at(me);
+  const px = ((p.x + 0.5) * TILE - cam.x) * z * dpr;
+  const py = ((p.y + 0.2) * TILE - cam.y) * z * dpr;
+  const g = ctx.createRadialGradient(px, py, 40 * dpr, px, py, Math.max(w, h) * 0.55);
+  g.addColorStop(0, "rgba(8,14,40,.12)");
+  g.addColorStop(1, "rgba(8,14,40,.55)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
 }
 
 // Rain, fog and storms over the streets (not inside the jail or hospital).

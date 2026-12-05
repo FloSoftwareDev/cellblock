@@ -17,3 +17,11 @@ export function weatherAt(ms) {
   const kind = r < 40 ? "sunny" : r < 65 ? "cloudy" : r < 85 ? "rain" : r < 95 ? "fog" : "storm";
   return { kind, ...WEATHER[kind], endsAt: (slot + 1) * SLOT_MS };
 }
+
+// Night is 10 PM to 6 AM in Amsterdam, the same clock as the clan bot's night fishing (private.is_night in the database).
+const amsterdamHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", hour: "numeric", hourCycle: "h23" });
+
+export function isNight(ms) {
+  const h = Number(amsterdamHour.format(ms));
+  return h >= 22 || h < 6;
+}
