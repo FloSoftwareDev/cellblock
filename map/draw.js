@@ -587,6 +587,21 @@ const PROP = {
     fillRR(ctx, x + 12, y + 12, 20, 6, 3, "#c97b3f");
     fillRR(ctx, x + 14, y + 13, 16, 3, 1.5, "#e0a03a");
   },
+  // A leafy tree: trunk, shadow, and a crown that spills over its tile.
+  tree(ctx, x, y, w, h) {
+    const cx = x + w / 2;
+    ctx.fillStyle = "rgba(0,0,0,.22)";
+    ctx.beginPath();
+    ctx.ellipse(cx + 3, y + h - 3, w * 0.55, h * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    fillRR(ctx, cx - 3, y + h * 0.45, 6, h * 0.5, 2, "#6b4a2f");
+    for (const [dx, dy, r, color] of [[0, 4, 0.62, "#2f5a2c"], [-6, -2, 0.42, "#3d7236"], [6, -3, 0.42, "#3d7236"], [0, -9, 0.4, "#4f8a43"], [-2, -4, 0.22, "#6aa458"]]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx + dx, y + h * 0.3 + dy, w * r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
   fountain(ctx, x, y, w, h) {
     const cx = x + w / 2;
     const cy = y + h / 2;

@@ -192,6 +192,11 @@ house("beach-2", "beach", 64, 40, 3, 3, 65, 43);
 house("beach-3", "beach", 69, 40, 3, 3, 70, 43);
 label("SUBURBS", 66, 31 + 0.4);
 
+// ---------- the woods: trees to chop at the east edge of the suburbs ----------
+
+for (const [x, y] of [[70, 35], [73, 34], [72, 37], [69, 38]]) prop("tree", x, y);
+label("WOODS", 71.5, 39.4);
+
 // ---------- parked cars and taxi stands ----------
 
 prop("parked-car", 24, 12, 2, 1, { color: "#7a3b2e" });
@@ -215,7 +220,7 @@ fill(1, 46, W - 2, 4, T.WATER);
 prop("sea", 1, 46, W - 2, 4);
 
 // What each kind of prop does when you stand next to it and press E.
-// "train", "nap", "dig", "fish", "city" and "work" happen right on the map; "panel" opens a pop-up over it.
+// "train", "nap", "dig", "fish", "chop", "city" and "work" happen right on the map; "panel" opens a pop-up over it.
 // "city" actions run public.city_action on the server.
 const ACTIONS = {
   "bench-press": { label: "Bench press", verb: "Train strength", kind: "train", stat: "strength" },
@@ -251,6 +256,7 @@ const ACTIONS = {
   crates: { label: "Warehouse", verb: "Work a shift", kind: "work", job: "warehouse" },
   car: { label: "Garage", verb: "Work a shift", kind: "work", job: "garage" },
   desk: { label: "Office", verb: "Work a shift", kind: "work", job: "office" },
+  tree: { label: "Tree", verb: "Chop wood", kind: "chop" },
 };
 
 // Where you appear: at home in your apartment; inside jail or hospital while locked up; at the door when let out.

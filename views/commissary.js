@@ -10,6 +10,7 @@ const GROUPS = [
   { kind: "medical", title: "Medical", hint: "Restores health. Works even in the infirmary." },
   { kind: "rod", title: "Fishing rods", hint: "One equipped at a time. Better rods get more bites and rarer fish at the yard pond." },
   { kind: "bait", title: "Bait", hint: "One per cast. Your best bait goes on the hook first." },
+  { kind: "axe", title: "Axes", hint: "For chopping trees in the woods at the east edge of the suburbs. Your best axe is used automatically." },
   { kind: "tool", title: "Digging tools", hint: "For breaking out of jail: dig from the loose floor tile in your cell. Your best tool is used automatically." },
 ];
 const EQUIPPABLE = new Set(["weapon", "armor", "rod"]);
@@ -38,7 +39,8 @@ function fullReason(carry, adding = 1) {
 let last = null;
 
 function bonusFacts(item) {
-  return BONUSES.filter(([key]) => item[key]).map(([key, label]) => `<div><dt>${label}</dt><dd>+${item[key]}</dd></div>`).join("");
+  return BONUSES.filter(([key]) => item[key])
+    .map(([key, label]) => `<div><dt>${item.kind === "axe" && key === "luck" ? "Pay %" : label}</dt><dd>+${item[key]}</dd></div>`).join("");
 }
 
 function shopActions(item, owned, carry) {
@@ -49,6 +51,11 @@ function shopActions(item, owned, carry) {
     if (owned) return `<button class="secondary" disabled>Owned</button><small>Carrying ${carry.held}/${carry.cap} food</small>`;
     return `<button class="primary" data-buy="${item.id}" ${me.cash < item.price ? "disabled" : ""}>Buy ${money(item.price)}</button>
       <small>${me.cash < item.price ? `Need ${money(item.price - me.cash)} more` : `Holds ${item.holds} food`}</small>`;
+  }
+  if (item.kind === "axe") {
+    if (owned) return `<button class="secondary" disabled>Owned</button><small>Used automatically when you chop</small>`;
+    return `<button class="primary" data-buy="${item.id}" ${me.cash < item.price ? "disabled" : ""}>Buy ${money(item.price)}</button>
+      <small>${me.cash < item.price ? `Need ${money(item.price - me.cash)} more` : "One of each"}</small>`;
   }
   if (item.kind === "tool") {
     if (owned) return `<button class="secondary" disabled>Owned</button><small>Used automatically when you dig</small>`;
@@ -99,7 +106,7 @@ function shopHtml(items, owned) {
 
 function buyReason(listing, item, owned, carry) {
   if (game.me.level < item.min_level) return `Needs level ${item.min_level}`;
-  if ((EQUIPPABLE.has(item.kind) || item.kind === "bag") && owned[item.id]) return "You already own one";
+  if ((EQUIPPABLE.has(item.kind) || item.kind === "bag" || item.kind === "axe") && owned[item.id]) return "You already own one";
   if (item.kind === "food" && fullReason(carry)) return fullReason(carry);
   if (game.me.cash < listing.price) return `Need ${money(listing.price - game.me.cash)} more`;
   return "";
