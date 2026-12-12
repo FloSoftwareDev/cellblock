@@ -21,10 +21,11 @@ import * as house from "./views/house.js";
 import * as taxi from "./views/taxi.js";
 import * as inventory from "./views/inventory.js";
 import * as stash from "./views/stash.js";
+import * as pawn from "./views/pawn.js";
 import { weatherAt, isNight } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory, stash };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory, stash, pawn };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
