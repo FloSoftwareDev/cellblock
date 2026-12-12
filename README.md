@@ -9,12 +9,16 @@ A browser game for the clan: roam the city, work a job, commit crimes, train, ge
 
 ## The city
 
-The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). Roads split it into twelve blocks. Walk with the arrow keys or WASD, or click or tap where you want to go. Cars drive the roads. A minimap in the corner (M toggles it, desktop only by default) shows traffic, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
+The whole game is a top-down city (`views/map.js`, with the layout in `map/world.js` and the drawing in `map/draw.js`). It's 200 x 200 tiles, drawn in 16 x 16-tile pieces as they come on screen. Walk with the arrow keys or WASD, or click or tap where you want to go. Cars drive the roads. A minimap in the corner (M toggles it, desktop only by default) shows the city around you, traffic, the jail guard and other players. Stand next to something and press E (or tap the button that appears) to use it:
 
 - **Apartments:** where you start. The beds take a nap (+25% health and energy, every 30 minutes).
 - **City hall:** the job desk (jobs) and the notice board (rankings). **Realtor** (next to the bank): every house for sale, and your properties.
 - **Suburbs** (the right-hand column): 16 houses, from shacks to an office tower, plus beach houses by the boardwalk. Walk up to a house's sign to buy it or manage it; owners' names show over their roofs. Each house has one owner (`public.plots`).
 - **Harbor** (east of the suburbs): 10 more houses, the lighthouse dock, and the **pawn shop**, which buys loose gear for half its store price.
+- **Uptown** (east of the harbor): towers, mansions and duplexes for sale; the **mall** (store, diner, coffee shop job, slots); a second gym; the hotel (bank teller); and a park with a koi pond.
+- **Industrial zone:** a second warehouse and garage (jobs), the factory, a scrapyard with dumpsters and cars to break into, and a trailer park.
+- **Stadium**, between uptown and the forest.
+- **South of the bay** (two bridges): beach houses on the south shore, the market square (fish market, fountain, hot dogs), the old alley (fixer, gang wall), a diner and coffee shop, then the **old town**'s streets of houses, the **farms**, and the **forest** with trees to chop, a big lake and cabins. Taxi stands in every district.
 - **Parked cars:** break in for what's in the glovebox. **Taxi stands** (downtown, park, lake, suburbs): $25 to any other stand.
 - **Traffic** blocks you: you can't walk into a moving car, and it honks.
 - **Bank truck:** Tuesdays and Fridays, 19:00–19:45 Amsterdam time (like the clan bot's bank truck), an armoured truck drives along the main road. Walk up to it to rob it: one try per player per run, 10 energy, 25% for $3,000–8,000, otherwise 30 minutes in jail. Successful robberies go into the clan bot's feed (kind `truck`). **Workplaces** (coffee shop, warehouse, garage, office): work a shift at yours.
@@ -114,6 +118,8 @@ The database tests run every migration and then every `*_test.sql` file against 
 ```bash
 bash supabase/tests/run.sh
 ```
+
+It also runs the Node tests: the dungeon simulation, and the city map (`map.test.js`: everything usable can be reached on foot, nothing overlaps, and the houses on the map match `public.plots`).
 
 ## Setup from scratch
 
