@@ -4,6 +4,7 @@ import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, loadWo
 import { esc, money, timer, clock, act, toast } from "./ui.js";
 import * as world from "./views/map.js";
 import * as dungeon from "./views/dungeon.js";
+import * as interior from "./views/interior.js";
 import * as yard from "./views/yard.js";
 import * as crimes from "./views/crimes.js";
 import * as commissary from "./views/commissary.js";
@@ -19,10 +20,11 @@ import * as market from "./views/market.js";
 import * as house from "./views/house.js";
 import * as taxi from "./views/taxi.js";
 import * as inventory from "./views/inventory.js";
+import * as stash from "./views/stash.js";
 import { weatherAt, isNight } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory, stash };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -97,7 +99,7 @@ function renderShell() {
 // ---------- panels ----------
 
 async function renderPanel() {
-  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile, close: closePanel, arg: panelArg });
+  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile, close: closePanel, enterHouse, arg: panelArg });
 }
 
 async function openPanel(key, arg = null) {
@@ -283,6 +285,22 @@ async function enterDungeon(id, at) {
   await dungeon.start(container, run, row, async () => {
     dungeon.stop();
     await refreshMe();
+    await world.start(container, worldHooks, at);
+  });
+}
+
+// ---------- houses ----------
+
+// Walks into a house from its panel, and back out onto the street where you were standing.
+async function enterHouse(visit) {
+  const at = world.position();
+  closePanel();
+  const container = document.getElementById("world");
+  world.stop();
+  document.getElementById("action").hidden = true;
+  interior.start(container, visit, worldHooks, async () => {
+    interior.stop();
+    closePanel();
     await world.start(container, worldHooks, at);
   });
 }

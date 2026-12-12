@@ -636,6 +636,11 @@ export function taxiTo(stand) {
 
 // ---------- lifecycle ----------
 
+// Where you're standing in the city, to come back to after a dungeon or a house.
+export function position() {
+  return { x: me.x, y: me.y };
+}
+
 // at: where to stand, e.g. back at a dungeon's entrance; otherwise home (or inside, while locked up).
 export async function start(container, appHooks, at = null) {
   hooks = appHooks;

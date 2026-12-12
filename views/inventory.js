@@ -67,6 +67,7 @@ export async function render(view) {
     select(supabase.from("gear")
       .select("id, item_id, rarity, strength, defense, speed, slot, locked, listing:listings(id, price)")
       .eq("owner_id", game.me.id)
+      .is("stash_id", null)
       .order("rarity", { ascending: false })
       .order("created_at", { ascending: false })),
   ]);
@@ -78,7 +79,7 @@ export async function render(view) {
     <ul class="gear-slots">${SLOTS.map((s) => slotHtml(s, worn[s[0]], items)).join("")}</ul>
     <section class="shelf">
       <h4>Bag</h4>
-      <p class="hint">Buy gear at the store or trade it on the market. Lock a piece so it can't be sold or thrown away by accident.</p>
+      <p class="hint">Buy gear at the store, trade it on the market, or find it in the dungeons. Lock a piece so it can't be sold or thrown away by accident. Keep more in the stash of a house you own.</p>
       ${bag.length ? `<ul class="rows">${bag.map((g) => bagRow(g, worn[items[g.item_id].kind], items)).join("")}</ul>`
         : `<p class="empty">Your bag is empty.</p>`}
     </section>`;
