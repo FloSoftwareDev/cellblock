@@ -4,7 +4,7 @@ import { game, lockdown, refreshMe } from "../state.js";
 import { esc, toast } from "../ui.js";
 import { W, H, rooms, PLOTS, BANK_TRUCK, SPAWN, LOCKUP_SPAWN, LOCKUP_EXIT, PATROLS, walkable, actionAt, findPath, nearestWalkable, patrolPosition } from "../map/world.js";
 import { weatherAt, isNight, truckInTown } from "../map/weather.js";
-import { TILE, renderWorld, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCar } from "../map/draw.js";
+import { TILE, CHUNK, loadWorldFont, renderChunk, renderMinimap, drawInmate, drawLabel, drawBubble, drawFloat, renderVignette, skinFor, suitFor, drawGuard, drawCar } from "../map/draw.js";
 
 const STEP_SECONDS = 0.16;
 // How close the camera is: bigger means larger, easier-to-read inmates and objects.
@@ -20,8 +20,10 @@ const COSTS = { train: "5 energy", fish: "10 energy + bait", dig: "15 energy", n
 const KEYS = { ArrowUp: [0, -1, "up"], ArrowDown: [0, 1, "down"], ArrowLeft: [-1, 0, "left"], ArrowRight: [1, 0, "right"],
   w: [0, -1, "up"], s: [0, 1, "down"], a: [-1, 0, "left"], d: [1, 0, "right"] };
 
-let worldImage = null;
-let worldScale = 1; // device pixels per CSS pixel in worldImage
+const chunks = new Map(); // "cx,cy" -> pre-rendered piece of the city, most recently drawn last
+const CHUNK_CACHE = 40; // pieces kept in memory
+let worldScale = 1; // device pixels per CSS pixel in the pre-rendered pieces
+let minimapImage = null;
 let vignette = null;
 let me = null; // { x, y, fromX, fromY, t, facing, path, confinedTo, pose, poseUntil, bubble }
 const others = new Map(); // id -> same shape, plus name and tag
@@ -419,6 +421,41 @@ function camera(pos) {
   return { x: clamp((pos.x + 0.5) * TILE - vw / 2, vw, W * TILE), y: clamp((pos.y + 0.5) * TILE - vh / 2, vh, H * TILE), vw, vh };
 }
 
+// The pieces of the city on screen, rendered the first time they're needed. Each frame also renders one piece just
+// off screen, so walking doesn't stall on new ones. The least recently drawn are dropped once more than CHUNK_CACHE
+// are kept. Each is drawn a hair larger than its slot so no seams show between them.
+function drawChunks(ctx, ox, oy, cam, z) {
+  const size = CHUNK * TILE;
+  const overlap = 1 / (dpr * z);
+  const last = { x: Math.ceil(W / CHUNK) - 1, y: Math.ceil(H / CHUNK) - 1 };
+  const cx0 = Math.max(0, Math.floor(ox / size));
+  const cy0 = Math.max(0, Math.floor(oy / size));
+  const cx1 = Math.min(last.x, Math.floor((ox + cam.vw) / size));
+  const cy1 = Math.min(last.y, Math.floor((oy + cam.vh) / size));
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      const key = `${cx},${cy}`;
+      const image = chunks.get(key) ?? renderChunk(cx, cy, worldScale);
+      chunks.delete(key);
+      chunks.set(key, image);
+      ctx.drawImage(image, cx * size - ox, cy * size - oy, size + overlap, size + overlap);
+    }
+  }
+  prerenderNext(Math.max(0, cx0 - 1), Math.max(0, cy0 - 1), Math.min(last.x, cx1 + 1), Math.min(last.y, cy1 + 1));
+  while (chunks.size > CHUNK_CACHE) chunks.delete(chunks.keys().next().value);
+}
+
+// Renders the first missing piece in the given range of chunks, if any.
+function prerenderNext(cx0, cy0, cx1, cy1) {
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      if (chunks.has(`${cx},${cy}`)) continue;
+      chunks.set(`${cx},${cy}`, renderChunk(cx, cy, worldScale));
+      return;
+    }
+  }
+}
+
 function draw() {
   const ctx = canvas.getContext("2d");
   const pos = at(me);
@@ -432,12 +469,7 @@ function draw() {
   // Snap to whole device pixels so the pre-rendered city stays crisp while the camera moves.
   const ox = Math.round(cam.x * dpr * z) / (dpr * z);
   const oy = Math.round(cam.y * dpr * z) / (dpr * z);
-  // Copy only the part of the city that's on screen.
-  const sx = Math.max(0, ox);
-  const sy = Math.max(0, oy);
-  const sw = Math.min(W * TILE - sx, cam.vw - (sx - ox));
-  const sh = Math.min(H * TILE - sy, cam.vh - (sy - oy));
-  ctx.drawImage(worldImage, sx * worldScale, sy * worldScale, sw * worldScale, sh * worldScale, sx - ox, sy - oy, sw, sh);
+  drawChunks(ctx, ox, oy, cam, z);
 
   const now = Date.now();
   const step = Math.floor(now / 140) % 2 === 0;
@@ -544,9 +576,20 @@ function drawWeather(ctx, now) {
   }
 }
 
-// A small overview of the area you're in (the city, or the jail or hospital), bottom right, with everyone on it.
+// The part of the area you're in that the minimap shows: all of the jail or hospital, or the city around you.
+const MINIMAP_TILES = 64;
+function minimapArea() {
+  const r = rooms[me.confinedTo];
+  const w = Math.min(r.w, MINIMAP_TILES);
+  const h = Math.min(r.h, MINIMAP_TILES);
+  const x = Math.max(r.x, Math.min(r.x + r.w - w, Math.round(me.x - w / 2)));
+  const y = Math.max(r.y, Math.min(r.y + r.h - h, Math.round(me.y - h / 2)));
+  return { x, y, w, h };
+}
+
+// A small overview of where you are (the city around you, or the jail or hospital), bottom right, with everyone on it.
 function drawMinimap(ctx, now) {
-  const area = rooms[me.confinedTo];
+  const area = minimapArea();
   const width = 220 * dpr;
   const scale = width / (area.w * TILE);
   const height = area.h * TILE * scale;
@@ -554,8 +597,9 @@ function drawMinimap(ctx, now) {
   const left = canvas.width - width - pad;
   const top = canvas.height - height - pad;
   ctx.globalAlpha = 0.9;
-  ctx.drawImage(worldImage, area.x * TILE * worldScale, area.y * TILE * worldScale, area.w * TILE * worldScale, area.h * TILE * worldScale,
-    left, top, width, height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(minimapImage, area.x, area.y, area.w, area.h, left, top, width, height);
+  ctx.imageSmoothingEnabled = true;
   ctx.globalAlpha = 1;
   ctx.strokeStyle = "rgba(232, 102, 31, .8)";
   ctx.lineWidth = 2 * dpr;
@@ -644,12 +688,11 @@ export function position() {
 // at: where to stand, e.g. back at a dungeon's entrance; otherwise home (or inside, while locked up).
 export async function start(container, appHooks, at = null) {
   hooks = appHooks;
-  // Pre-render at the screen's pixel density (at least 2x) so nothing looks pixelated.
-  if (!worldImage) {
-    // Sharp at the screen's density, but capped so the pre-rendered map stays under ~24 million pixels.
-    const budget = Math.floor(Math.sqrt(24e6 / (W * TILE * H * TILE)) * 10) / 10;
-    worldScale = Math.min(budget, Math.max(1.5, Math.ceil((window.devicePixelRatio || 1) * zoom())));
-    worldImage = await renderWorld(worldScale);
+  // Pre-render at the screen's pixel density (at least 1.5x, at most 2x to keep memory down) so nothing looks pixelated.
+  if (!minimapImage) {
+    await loadWorldFont();
+    worldScale = Math.min(2, Math.max(1.5, Math.ceil((window.devicePixelRatio || 1) * zoom())));
+    minimapImage = renderMinimap();
   }
   placeMe(regionFor(game.me));
   if (at && me.confinedTo === "city") Object.assign(me, { x: at.x, y: at.y, fromX: at.x, fromY: at.y });

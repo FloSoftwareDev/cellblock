@@ -32,7 +32,7 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
 -- the new houses are on the market and can be bought
 do $$ begin
-  assert json_array_length(realty_market()->'plots') = 26, 'ten more houses';
+  assert json_array_length(realty_market()->'plots') >= 26, 'ten more houses';
   perform buy_property('harbor-shack-1');
   assert (select count(*) from holdings where plot_id = 'harbor-shack-1') = 1, 'bought a harbor house';
 end $$;

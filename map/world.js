@@ -2,8 +2,8 @@
 // Roads split it into twelve blocks. The jail sits in the top-left block, walled off from the street; the suburbs,
 // with houses players can buy, fill the column on the right.
 
-export const W = 100;
-export const H = 51;
+export const W = 200;
+export const H = 200;
 
 // Tile kinds. Walls and bars block movement; doors and floors don't.
 export const T = { WALL: 0, FLOOR: 1, CELL: 2, BARS: 3, DOOR: 4, ASPHALT: 5, GRASS: 6, GYM: 7, SHOP: 8, FELT: 9, CLINIC: 10, DARK: 11, ROAD: 12, PAVEMENT: 13, BOARDWALK: 14, WATER: 15 };
@@ -47,15 +47,17 @@ function building(id, name, x, y, w, h, kind, doors) {
 
 // ---------- streets ----------
 
-// Twelve blocks in rows 1-44, then the boardwalk along the sea.
-fill(1, 1, W - 2, 44, T.PAVEMENT);
-fill(1, 14, W - 2, 2, T.ROAD);
-fill(1, 30, W - 2, 2, T.ROAD);
-fill(18, 1, 2, 44, T.ROAD);
-fill(37, 1, 2, 44, T.ROAD);
-fill(55, 1, 2, 44, T.ROAD);
-fill(75, 1, 2, 44, T.ROAD);
-rooms.city = { x: 1, y: 1, w: W - 2, h: 45 };
+// Downtown is the top left (rows 1-44, with the bay below it); uptown, the industrial zone and the stadium are east of
+// it, and the old town, the farms and the forest south of the bay.
+fill(1, 1, W - 2, H - 2, T.PAVEMENT);
+for (const y of [14, 30]) fill(1, y, W - 2, 2, T.ROAD);
+for (const y of [75, 105, 135, 165]) fill(1, y, W - 2, 2, T.ROAD);
+fill(99, 50, W - 100, 2, T.ROAD);
+for (const x of [18, 55]) fill(x, 1, 2, 44, T.ROAD);
+for (const x of [37, 75]) fill(x, 1, 2, H - 2, T.ROAD); // crossing the bay on bridges
+for (const x of [99, 137, 170]) fill(x, 1, 2, H - 2, T.ROAD);
+for (const x of [18, 55]) fill(x, 61, 2, H - 62, T.ROAD);
+rooms.city = { x: 1, y: 1, w: W - 2, h: H - 2 };
 
 // ---------- top left: the jail ----------
 
@@ -225,6 +227,204 @@ prop("bench", 86, 37, 3, 1);
 prop("bench", 86, 41, 3, 1);
 label("HARBOR", 87, 31 + 0.4);
 
+// ---------- helpers for the outer districts ----------
+
+// Grass over the pavement of a rectangle, leaving the roads that cross it.
+function lawn(x, y, w, h) {
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (tiles[j][i] === T.PAVEMENT) tiles[j][i] = T.GRASS;
+}
+
+// Whether a w x h rectangle is open ground: inside the walls, no road, wall or water, and no prop on it.
+function open(x, y, w, h) {
+  for (let j = y; j < y + h; j++) {
+    for (let i = x; i < x + w; i++) {
+      if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1) return false;
+      if (![T.GRASS, T.PAVEMENT, T.ASPHALT].includes(tiles[j][i])) return false;
+    }
+  }
+  return !props.some((p) => p.x < x + w && p.x + p.w > x && p.y < y + h && p.y + p.h > y);
+}
+
+// A stand of trees over a rectangle: about one per spacing x spacing square, at a random-looking (but fixed) spot in
+// it, with some squares left empty. Each tree keeps the tiles around it clear, so there's always room to walk.
+function hash(x, y, k) {
+  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k, 83492791);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+function woods(x0, y0, x1, y1, spacing) {
+  for (let y = y0; y <= y1; y += spacing) {
+    for (let x = x0; x <= x1; x += spacing) {
+      if (hash(x, y, 3) % 4 === 0) continue;
+      const tx = x + (hash(x, y, 1) % spacing);
+      const ty = y + (hash(x, y, 2) % spacing);
+      if (tx <= x1 && ty <= y1 && open(tx - 1, ty - 1, 3, 3)) prop("tree", tx, ty);
+    }
+  }
+}
+
+// ---------- uptown: towers, the mall, a gym and a hotel, the park, and mansions ----------
+
+house("uptown-tower-1", "tower", 102, 2, 5, 6, 104, 8);
+house("uptown-tower-2", "tower", 109, 2, 5, 6, 111, 8);
+house("uptown-apartments-1", "apartments", 117, 2, 5, 5, 119, 7);
+house("uptown-apartments-2", "apartments", 124, 2, 5, 5, 126, 7);
+house("uptown-apartments-3", "apartments", 131, 2, 5, 5, 133, 7);
+
+building("mall", "MALL", 102, 17, 33, 10, T.SHOP, [[118, 16], [119, 16]]);
+prop("counter", 103, 18, 6, 1);
+prop("shelf", 103, 22, 6, 1);
+prop("diner-counter", 112, 18, 5, 1);
+prop("booth", 112, 21, 2, 1);
+prop("booth", 115, 21, 2, 1);
+prop("coffee-counter", 121, 18, 5, 1);
+prop("slots", 129, 18, 2, 1);
+prop("slots", 132, 18, 2, 1);
+prop("shelf", 127, 23, 7, 1);
+
+lawn(101, 32, 36, 18);
+for (const [n, x] of [[1, 102], [2, 110], [3, 118], [4, 126]]) house(`uptown-mansion-${n}`, "mansion", x, 33, 6, 4, x + 2, 37);
+for (const [n, x] of [[1, 103], [2, 111], [3, 119], [4, 127]]) house(`uptown-duplex-${n}`, "duplex", x, 42, 4, 3, x + 1, 45);
+
+building("gym2", "GYM", 140, 2, 10, 6, T.GYM, [[144, 8]]);
+prop("bench-press", 140, 3, 2, 1);
+prop("bench-press", 140, 6, 2, 1);
+prop("weights", 145, 3, 2, 1);
+prop("bag", 149, 6);
+building("hotel", "HOTEL", 153, 2, 15, 9, T.CLINIC, [[160, 11]]);
+prop("bank-desk", 154, 3, 3, 1);
+prop("booth", 160, 4, 2, 1);
+prop("booth", 164, 4, 2, 1);
+
+lawn(139, 16, 31, 14);
+prop("pond", 141, 18, 4, 4);
+prop("fountain", 153, 21, 2, 2);
+prop("bench", 149, 18, 3, 1);
+prop("bench", 158, 18, 3, 1);
+prop("hotdog", 162, 26, 2, 1);
+label("UPTOWN", 154, 27.4);
+woods(140, 24, 168, 28, 4);
+
+// ---------- the industrial zone: warehouse, garage, factory, the scrapyard, and the trailer park ----------
+
+building("warehouse2", "WAREHOUSE", 140, 33, 12, 6, T.FLOOR, [[145, 32]]);
+prop("crates", 141, 35, 2, 1);
+prop("crates", 146, 36, 2, 2);
+prop("crates", 149, 34, 2, 1);
+building("garage2", "GARAGE", 155, 33, 12, 6, T.ASPHALT, [[160, 32]]);
+prop("car", 156, 35, 3, 2);
+prop("car", 162, 35, 3, 2);
+fill(139, 41, 31, 9, T.ASPHALT);
+for (const x of [141, 146, 151, 156]) prop("parked-car", x, 44, 2, 1, { color: ["#7a3b2e", "#3f6f9f", "#c9a227", "#e9e5db"][(x - 141) / 5] });
+
+building("factory", "FACTORY", 173, 2, 24, 10, T.FLOOR, [[184, 12], [185, 12]]);
+for (const x of [174, 180, 186, 192]) prop("machine", x, 3, 4, 2);
+prop("crates", 174, 9, 2, 1);
+prop("crates", 193, 9, 2, 1);
+fill(172, 16, 27, 14, T.ASPHALT);
+for (const x of [174, 179, 184, 189, 194]) prop("parked-car", x, 18, 2, 1, { color: "#5f6b66" });
+label("INDUSTRIAL", 185, 27.4);
+
+fill(139, 52, 31, 23, T.ASPHALT);
+for (const [x, y] of [[141, 54], [150, 55], [160, 54], [143, 64], [155, 66], [164, 62]]) prop("scrap", x, y, 3, 2);
+prop("dumpster", 147, 70, 2, 1);
+prop("dumpster", 160, 71, 2, 1);
+prop("parked-car", 152, 60, 2, 1, { color: "#8a4f2a" });
+prop("parked-car", 166, 69, 2, 1, { color: "#4f5a8a" });
+label("SCRAPYARD", 154, 73.4);
+
+lawn(172, 32, 27, 43);
+for (const [n, x, y] of [[1, 174, 34], [2, 179, 34], [3, 184, 34], [4, 174, 41], [5, 179, 41], [6, 184, 41]]) {
+  house(`trailer-${n}`, "shack", x, y, 2, 2, x, y + 2);
+}
+label("TRAILER PARK", 182, 48.4);
+woods(173, 52, 197, 73, 3);
+woods(190, 33, 197, 47, 3);
+
+// ---------- the stadium ----------
+
+lawn(101, 52, 36, 23);
+prop("bleachers", 102, 53, 34, 2);
+prop("pitch", 104, 57, 30, 12);
+prop("bleachers", 102, 71, 34, 2);
+prop("hotdog", 101, 66, 2, 1);
+label("STADIUM", 119, 70.4);
+
+// ---------- south of the bay: the shore, the market square and the old alley ----------
+
+lawn(1, 61, 17, 14);
+for (const [n, x] of [[1, 2], [2, 7], [3, 12]]) house(`shore-beach-${n}`, "beach", x, 62, 3, 3, x + 1, 65);
+woods(2, 68, 16, 73, 4);
+
+fill(20, 61, 17, 14, T.ASPHALT);
+fill(21, 61, 15, 4, T.WALL); // old brick buildings
+prop("graffiti", 24, 64, 6, 1);
+prop("board", 31, 66, 4, 1);
+prop("dumpster", 21, 70, 2, 1);
+prop("dumpster", 33, 72, 2, 1);
+label("OLD ALLEY", 28, 73.4);
+
+prop("fountain", 46, 66, 2, 2);
+prop("hotdog", 41, 63, 2, 1);
+prop("hotdog", 51, 70, 2, 1);
+prop("bench", 40, 68, 3, 1);
+prop("bench", 50, 63, 3, 1);
+prop("fish-market", 40, 72, 7, 1);
+label("MARKET", 47, 70.4);
+
+building("diner2", "DINER", 58, 62, 8, 6, T.CLINIC, [[61, 68]]);
+prop("diner-counter", 58, 63, 8, 1);
+prop("booth", 58, 66, 2, 1);
+prop("booth", 64, 66, 2, 1);
+building("coffee2", "COFFEE", 68, 62, 6, 6, T.SHOP, [[70, 68]]);
+prop("coffee-counter", 68, 63, 6, 1);
+
+lawn(77, 61, 22, 14);
+for (const [n, x] of [[1, 78], [2, 83], [3, 88]]) house(`shore-starter-${n}`, "starter", x, 63, 3, 2, x + 1, 65);
+house("shore-family", "family", 94, 62, 3, 3, 95, 65);
+
+// ---------- the old town: rows of houses south of the market ----------
+
+lawn(1, 77, 98, 28);
+for (const [col, x0] of [[1, 2], [2, 21], [3, 40], [4, 58], [5, 78]]) {
+  const kinds = ["family", "starter", "duplex"];
+  for (const [row, y] of [[1, 79], [2, 92]]) {
+    const kind = kinds[(col + row) % 3];
+    const [w, h] = { family: [3, 3], starter: [3, 2], duplex: [4, 3] }[kind];
+    house(`oldtown-${col}-${row}`, kind, x0 + 1, y, w, h, x0 + 2, y + h);
+    house(`oldtown-${col}-${row}b`, "starter", x0 + 8, y, 3, 2, x0 + 9, y + 2);
+  }
+}
+woods(2, 86, 97, 89, 5);
+woods(2, 99, 97, 103, 5);
+label("OLD TOWN", 47, 103.4);
+
+// ---------- the farms: fields, barns and farmhouses ----------
+
+lawn(1, 107, 98, 92);
+for (const [x, y] of [[3, 109], [22, 109], [41, 109], [59, 109], [79, 109], [3, 139], [41, 139], [79, 139], [22, 169], [59, 169]]) {
+  prop("crops", x, y, 12, 7);
+}
+for (const [x, y] of [[3, 120], [41, 120], [79, 150], [3, 169]]) prop("barn", x, y, 5, 4);
+for (const [n, x, y] of [[1, 22, 121], [2, 60, 121], [3, 23, 150], [4, 60, 150], [5, 80, 170]]) {
+  house(`farm-${n}`, "family", x, y, 3, 3, x + 1, y + 3);
+}
+prop("pond", 60, 140, 5, 4);
+woods(2, 180, 97, 197, 4);
+label("FARMS", 47, 133.4);
+
+// ---------- the forest: trees to chop, the big lake, and cabins ----------
+
+lawn(101, 77, 98, 122);
+prop("lake", 110, 112, 20, 14);
+for (const [n, x, y] of [[1, 104, 110], [2, 118, 130], [3, 158, 108], [4, 163, 130], [5, 140, 140]]) {
+  house(`cabin-${n}`, "shack", x, y, 2, 2, x, y + 2);
+}
+woods(102, 78, 197, 197, 3);
+woods(102, 78, 197, 197, 2); // undergrowth: fills some of the gaps
+label("FOREST", 120, 128.4);
+
 // ---------- parked cars and taxi stands ----------
 
 prop("parked-car", 24, 12, 2, 1, { color: "#7a3b2e" });
@@ -240,19 +440,30 @@ export const TAXI_STANDS = [
   { name: "Lake", x: 51, y: 43, ax: 52, ay: 43 },
   { name: "Suburbs", x: 58, y: 13, ax: 57, ay: 12 },
   { name: "Harbor", x: 86, y: 13, ax: 86, ay: 12 },
+  { name: "Uptown", x: 101, y: 13, ax: 101, ay: 12 },
+  { name: "Industrial", x: 139, y: 40, ax: 140, ay: 40 },
+  { name: "Stadium", x: 101, y: 52, ax: 101, ay: 53 },
+  { name: "Market", x: 39, y: 61, ax: 40, ay: 61 },
+  { name: "Old Town", x: 20, y: 77, ax: 21, ay: 77 },
+  { name: "Farms", x: 20, y: 107, ax: 21, ay: 107 },
+  { name: "Forest", x: 139, y: 107, ax: 140, ay: 107 },
 ];
 for (const t of TAXI_STANDS) prop("taxi", t.x, t.y);
 
-// ---------- the boardwalk and the sea ----------
+// ---------- the boardwalk, the bay and its two bridges ----------
 
-fill(1, 45, W - 2, 1, T.BOARDWALK);
-fill(1, 46, W - 2, 4, T.WATER);
-prop("sea", 1, 46, W - 2, 4);
+// Three stretches of water between the bridges, each with a boardwalk along both shores.
+for (const [x, w, extra] of [[1, 36, {}], [39, 36, { pier: 6 }], [77, 22, {}]]) {
+  fill(x, 45, w, 1, T.BOARDWALK);
+  fill(x, 46, w, 14, T.WATER);
+  fill(x, 60, w, 1, T.BOARDWALK);
+  prop("sea", x, 46, w, 14, extra);
+}
 
 // What each kind of prop does when you stand next to it and press E.
 // "train", "nap", "dig", "fish", "chop", "city" and "work" happen right on the map; "panel" opens a pop-up over it.
 // "city" actions run public.city_action on the server.
-const ACTIONS = {
+export const ACTIONS = {
   "bench-press": { label: "Bench press", verb: "Train strength", kind: "train", stat: "strength" },
   weights: { label: "Weight rack", verb: "Train defense", kind: "train", stat: "defense" },
   bag: { label: "Punching bag", verb: "Train speed", kind: "train", stat: "speed" },
@@ -310,7 +521,16 @@ export const PATROLS = [
   { kind: "car", color: "#e9e5db", speed: 2.2, points: [[18, 44], [18, 1]] },
   { kind: "car", color: "#6a8f3a", speed: 3.2, points: [[W - 2, 31], [1, 31]] },
   { kind: "car", color: "#8a4fb0", speed: 2.4, points: [[56, 1], [56, 44]] },
-  { kind: "car", color: "#d07a2a", speed: 2.6, points: [[76, 44], [76, 1]] },
+  { kind: "car", color: "#d07a2a", speed: 2.6, points: [[76, 198], [76, 1]] },
+  { kind: "car", color: "#2f8f8a", speed: 2.8, points: [[37, 1], [37, 198]] },
+  { kind: "car", color: "#c9a227", speed: 3, points: [[100, 1], [100, 198]] },
+  { kind: "car", color: "#7a3b2e", speed: 2.4, points: [[137, 198], [137, 1]] },
+  { kind: "car", color: "#e9e5db", speed: 2.6, points: [[171, 1], [171, 198]] },
+  { kind: "car", color: "#3f6f9f", speed: 3, points: [[1, 75], [W - 2, 75]] },
+  { kind: "car", color: "#8a4fb0", speed: 2.6, points: [[W - 2, 106], [1, 106]] },
+  { kind: "car", color: "#6a8f3a", speed: 2.8, points: [[1, 135], [W - 2, 135]] },
+  { kind: "car", color: "#c2412d", speed: 2.4, points: [[W - 2, 166], [1, 166]] },
+  { kind: "car", color: "#e3c04a", speed: 2.6, points: [[99, 50], [W - 2, 50]] },
 ];
 
 // ---------- queries ----------
@@ -362,8 +582,8 @@ export function findPath(from, to, confinedTo) {
   const key = (x, y) => y * W + x;
   const prev = new Map([[key(from.x, from.y), null]]);
   const queue = [from];
-  while (queue.length) {
-    const cur = queue.shift();
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head];
     if (cur.x === to.x && cur.y === to.y) break;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cur.x + dx;
