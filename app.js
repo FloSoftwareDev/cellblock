@@ -1,6 +1,6 @@
 import { supabase, rpc, select } from "./api.js";
 import { GAME_NAME } from "./config.js";
-import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, effectiveStats, releaseCost, dailyReadyAt } from "./state.js";
+import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, loadWorn, effectiveStats, releaseCost, dailyReadyAt, RARITIES } from "./state.js";
 import { esc, money, timer, clock, act } from "./ui.js";
 import * as world from "./views/map.js";
 import * as yard from "./views/yard.js";
@@ -17,10 +17,11 @@ import * as realty from "./views/realty.js";
 import * as market from "./views/market.js";
 import * as house from "./views/house.js";
 import * as taxi from "./views/taxi.js";
+import * as inventory from "./views/inventory.js";
 import { weatherAt, isNight } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -49,6 +50,7 @@ function renderShell() {
       <span id="online" class="online"></span>
       <span id="weather" class="online" title="Weather changes every 3 hours and adds fishing luck"></span>
       <button class="hud-btn" id="rationBtn" title="Collect your daily bonus" hidden>Daily</button>
+      <button class="hud-btn" data-open="inventory">Gear</button>
       <button class="hud-btn" data-open="yard">Chat</button>
       <button class="hud-btn" data-open="gangs">Gang</button>
       <button class="hud-btn" data-open="admin" id="adminBtn" hidden>Admin</button>
@@ -121,17 +123,19 @@ function closePanel() {
 
 async function openProfile(id) {
   const dialog = document.getElementById("profile");
-  const [p, items] = await Promise.all([
+  const [p, items, worn, myWorn] = await Promise.all([
     select(supabase.from("players")
-      .select("id, name, avatar_url, level, strength, defense, speed, weapon_id, armor_id, gang_id, solitary_until, infirmary_until, gang:gangs!players_gang_id_fkey(name, tag)")
+      .select("id, name, avatar_url, level, strength, defense, speed, gang_id, solitary_until, infirmary_until, gang:gangs!players_gang_id_fkey(name, tag)")
       .eq("id", id).single()),
     loadItems(),
+    loadWorn(id),
+    loadWorn(game.me.id),
   ]);
-  const stats = effectiveStats(p, items);
-  const mine = effectiveStats(game.me, items);
+  const stats = effectiveStats(p, worn);
+  const mine = effectiveStats(game.me, myWorn);
   const ratio = (mine.strength + mine.defense + mine.speed) / (stats.strength + stats.defense + stats.speed);
   const odds = ratio > 1.25 ? "You're stronger" : ratio < 0.8 ? "They're stronger" : "Even fight";
-  const gear = [items[p.weapon_id], items[p.armor_id]].filter(Boolean).map((i) => esc(i.name)).join(" and ");
+  const gear = worn.map((g) => `<span class="grade g${g.rarity}" title="${RARITIES[g.rarity]}">${esc(items[g.item_id].name)}</span>`).join(", ");
   const away = lockdown(p);
   const sameGang = p.gang_id && p.gang_id === game.me.gang_id;
   const reason = p.id === game.me.id ? "This is you" : sameGang ? "In your gang"
@@ -148,7 +152,7 @@ async function openProfile(id) {
           <div><dt>Defense</dt><dd>${stats.defense}</dd></div>
           <div><dt>Speed</dt><dd>${stats.speed}</dd></div>
         </dl>
-        <p class="hint">${gear ? `Carrying ${gear}.` : "No gear."}${p.id === game.me.id ? "" : ` ${odds}.`}</p>
+        <p class="hint">${gear ? `Wearing ${gear}.` : "No gear."}${p.id === game.me.id ? "" : ` ${odds}.`}</p>
         <div class="profile-actions">
           <button class="primary" data-attack-profile ${reason ? "disabled" : ""}>Attack</button>
           <button class="secondary" data-pick-profile ${reason ? "disabled" : ""}>Pickpocket</button>
@@ -203,8 +207,7 @@ function renderWeather() {
 async function renderHud(me) {
   const hud = document.getElementById("hud");
   if (!hud) return;
-  const items = await loadItems();
-  const stats = effectiveStats(me, items);
+  const stats = effectiveStats(me, await loadWorn(me.id));
   const lock = lockdown(me);
   const regen = nextRegen(me);
   if (me.gang_id) gangTagCache[me.gang_id] ??= (await select(supabase.from("gangs").select("tag").eq("id", me.gang_id).single())).tag;

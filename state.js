@@ -34,10 +34,18 @@ export async function loadItems() {
   return items;
 }
 
-// A player's stats with their equipped weapon and armor added.
-export function effectiveStats(player, catalog) {
-  const gear = [catalog[player.weapon_id], catalog[player.armor_id]].filter(Boolean);
-  const total = (stat) => player[stat] + gear.reduce((sum, i) => sum + i[stat], 0);
+export const SLOTS = [["weapon", "Weapon"], ["head", "Head"], ["armor", "Body"], ["feet", "Feet"], ["trinket", "Trinket"]];
+export const RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+export const GEAR_CAP = 30; // pieces of gear a player can carry, worn ones included (same as private.gear_cap in migration 26)
+
+// The gear a player is wearing, one row per filled slot.
+export async function loadWorn(playerId) {
+  return select(supabase.from("gear").select("id, item_id, rarity, strength, defense, speed, slot").eq("owner_id", playerId).not("slot", "is", null));
+}
+
+// A player's stats with the gear they're wearing added.
+export function effectiveStats(player, worn) {
+  const total = (stat) => player[stat] + worn.reduce((sum, g) => sum + g[stat], 0);
   return { strength: total("strength"), defense: total("defense"), speed: total("speed") };
 }
 

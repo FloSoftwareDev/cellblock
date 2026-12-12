@@ -477,3 +477,24 @@ button.hold:hover { border-color: var(--panel-line); }
 .bank-balance { font-size: 18px; margin: 0 0 16px; }
 .bank-balance .up { color: #8fc79b; }
 .bank-balance .down { color: #f0a090; }
+
+/* Gear: rarity colours (same ladder as the fish, with epic between rare and legendary) and the five slots. */
+.grade.g0 { color: var(--concrete); }
+.grade.g1 { color: var(--good); }
+.grade.g2 { color: #7fc4ef; }
+.grade.g3 { color: #c79bf2; }
+.grade.g4 { color: #f2c14e; }
+.gear-slots { list-style: none; margin: 16px 0 28px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.gear-slot { display: grid; gap: 4px; align-content: start; padding: 12px; background: var(--panel-deep); border-top: 4px solid var(--panel-line); }
+.gear-slot.empty-slot { opacity: .6; }
+.gear-slot-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--concrete-dim); }
+.gear-slot small { color: var(--concrete-dim); }
+.gear-slot .facts { margin: 0; }
+.gear-slot button { justify-self: start; margin-top: 4px; }
+.row-main .up { color: var(--good); }
+.row-main .down { color: #f0a090; }
+@media (max-width: 600px) {
+  .gear-row { flex-wrap: wrap; }
+  .gear-row .row-action { justify-items: start; text-align: left; flex-basis: 100%; }
+  .gear-row .buy-use { flex-wrap: wrap; }
+}

@@ -32,11 +32,12 @@ The schema is in `supabase/migrations/0001_*.sql` to `0015_*.sql`, applied in or
 - **Player columns:**
   - money and progress: `cash`, `savings` (bank), `level`, `xp`
   - stats: `energy`/`max_energy`, `hp`/`max_hp`, `strength`, `defense`, `speed`
-  - gear and gang: `weapon_id`, `armor_id`, `rod_id`, `gang_id`
+  - fishing rod and gang: `rod_id`, `gang_id`
   - work: `job_id`, `job_shifts`
   - lockups: `solitary_until` means **in jail until**, and `infirmary_until` means **in hospital until**. These are old names from when the game was set in a prison.
 - **Other tables:**
-  - `items` and `inventory`
+  - `items` and `inventory` (counted things: food, bait, rods, axes)
+  - `gear`: one row per piece of gear, with its `rarity` (0 common to 4 legendary), its own `strength`/`defense`/`speed`, and the `slot` it's worn in (`weapon`, `armor`, `head`, `feet`, `trinket`; null while it's in the bag)
   - `fish`, which has a `spots` array, plus `catches` and `fish_records`
   - `gangs` and the `gang_standings` view
   - `territories`, `jobs`, `crimes`

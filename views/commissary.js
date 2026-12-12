@@ -1,10 +1,13 @@
 import { supabase, rpc, select } from "../api.js";
-import { game, loadItems } from "../state.js";
+import { game, loadItems, RARITIES, GEAR_CAP } from "../state.js";
 import { esc, money, act, sectionHeader, resultBanner } from "../ui.js";
 
 const GROUPS = [
-  { kind: "weapon", title: "Weapons", hint: "One equipped at a time. Adds to your stats in fights." },
-  { kind: "armor", title: "Armor", hint: "One equipped at a time. Adds to your defense in fights." },
+  { kind: "weapon", title: "Weapons", hint: "Goes in your weapon slot. Put it on from the Gear button." },
+  { kind: "armor", title: "Armor", hint: "Goes in your body slot. Put it on from the Gear button." },
+  { kind: "head", title: "Headgear", hint: "Goes in your head slot. Put it on from the Gear button." },
+  { kind: "feet", title: "Footwear", hint: "Goes in your feet slot. Put it on from the Gear button." },
+  { kind: "trinket", title: "Trinkets", hint: "Goes in your trinket slot. Put it on from the Gear button." },
   { kind: "food", title: "Food", hint: "Restores energy. Works even in solitary." },
   { kind: "bag", title: "Backpack", hint: "Food has to be carried: your pockets hold 3. A backpack holds more." },
   { kind: "medical", title: "Medical", hint: "Restores health. Works even in the infirmary." },
@@ -13,7 +16,7 @@ const GROUPS = [
   { kind: "axe", title: "Axes", hint: "For chopping trees in the woods at the east edge of the suburbs. Your best axe is used automatically." },
   { kind: "tool", title: "Digging tools", hint: "For breaking out of jail: dig from the loose floor tile in your cell. Your best tool is used automatically." },
 ];
-const EQUIPPABLE = new Set(["weapon", "armor", "rod"]);
+const GEAR = new Set(["weapon", "armor", "head", "feet", "trinket"]);
 const BONUSES = [["strength", "Strength"], ["defense", "Defense"], ["speed", "Speed"], ["energy", "Energy"], ["heal", "Health"], ["luck", "Luck %"]];
 const POCKETS = 3; // food that fits without a backpack (same as private.food_cap in migration 21)
 let mode = "shop";
@@ -43,9 +46,8 @@ function bonusFacts(item) {
     .map(([key, label]) => `<div><dt>${item.kind === "axe" && key === "luck" ? "Pay %" : label}</dt><dd>+${item[key]}</dd></div>`).join("");
 }
 
-function shopActions(item, owned, carry) {
+function shopActions(item, owned, carry, bagged) {
   const me = game.me;
-  const equipped = me.weapon_id === item.id || me.armor_id === item.id || me.rod_id === item.id;
   if (me.level < item.min_level) return `<button class="primary" disabled>Buy</button><small>Unlocks at level ${item.min_level}</small>`;
   if (item.kind === "bag") {
     if (owned) return `<button class="secondary" disabled>Owned</button><small>Carrying ${carry.held}/${carry.cap} food</small>`;
@@ -71,7 +73,13 @@ function shopActions(item, owned, carry) {
       </div>
       <small>You have ${owned}</small>`;
   }
-  if (EQUIPPABLE.has(item.kind)) {
+  if (GEAR.has(item.kind)) {
+    const full = bagged.total >= GEAR_CAP;
+    return `<button class="primary" data-buy="${item.id}" ${me.cash < item.price || full ? "disabled" : ""}>Buy ${money(item.price)}</button>
+      <small>${full ? `Gear bag full (${GEAR_CAP})` : me.cash < item.price ? `Need ${money(item.price - me.cash)} more` : bagged[item.id] ? `You have ${bagged[item.id]}` : "Common quality"}</small>`;
+  }
+  if (item.kind === "rod") {
+    const equipped = me.rod_id === item.id;
     if (owned) return `<button class="${equipped ? "secondary" : "primary"}" data-equip="${item.id}">${equipped ? "Take off" : "Equip"}</button>
       <small>${equipped ? "Equipped" : "Owned"}</small>`;
     return `<button class="primary" data-buy="${item.id}" ${me.cash < item.price ? "disabled" : ""}>Buy ${money(item.price)}</button>
@@ -86,7 +94,7 @@ function shopActions(item, owned, carry) {
     <small>${full || `You have ${owned}`}</small>`;
 }
 
-function shopHtml(items, owned) {
+function shopHtml(items, owned, bagged) {
   const carry = foodCarry(items, owned);
   return GROUPS.map((g) => `
     <section class="shelf">
@@ -99,24 +107,30 @@ function shopHtml(items, owned) {
             <span>${esc(i.description)}</span>
             <dl class="facts">${bonusFacts(i)}</dl>
           </div>
-          <div class="row-action">${shopActions(i, owned[i.id] ?? 0, carry)}</div>
+          <div class="row-action">${shopActions(i, owned[i.id] ?? 0, carry, bagged)}</div>
         </li>`).join("")}</ul>
     </section>`).join("");
 }
 
-function buyReason(listing, item, owned, carry) {
-  if (game.me.level < item.min_level) return `Needs level ${item.min_level}`;
-  if ((EQUIPPABLE.has(item.kind) || item.kind === "bag" || item.kind === "axe") && owned[item.id]) return "You already own one";
+function buyReason(listing, item, owned, carry, bagged) {
+  if (listing.gear && bagged.total >= GEAR_CAP) return `Gear bag full (${GEAR_CAP})`;
+  if (!listing.gear && game.me.level < item.min_level) return `Needs level ${item.min_level}`;
+  if ((item.kind === "rod" || item.kind === "bag" || item.kind === "axe") && owned[item.id]) return "You already own one";
   if (item.kind === "food" && fullReason(carry)) return fullReason(carry);
   if (game.me.cash < listing.price) return `Need ${money(listing.price - game.me.cash)} more`;
   return "";
 }
 
-function marketHtml(items, owned, listings) {
+// A listing's name: gear shows its rarity and its own stats, everything else the item's.
+function listingName(listing, item) {
+  return listing.gear ? `<span class="grade g${listing.gear.rarity}">${esc(item.name)}</span>` : esc(item.name);
+}
+
+function marketHtml(items, owned, listings, bagged) {
   const carry = foodCarry(items, owned);
   const mine = listings.filter((l) => l.seller_id === game.me.id);
   const theirs = listings.filter((l) => l.seller_id !== game.me.id);
-  const sellable = Object.entries(owned).filter(([id, qty]) => qty > 0 && id !== game.me.weapon_id && id !== game.me.armor_id && id !== game.me.rod_id);
+  const sellable = Object.entries(owned).filter(([id, qty]) => qty > 0 && id !== game.me.rod_id);
   return `
     <form class="sell-form" id="sellForm">
       <h4>Sell an item</h4>
@@ -127,20 +141,20 @@ function marketHtml(items, owned, listings) {
           <label>Price <input name="sellPrice" type="number" min="1" max="100000000" value="${items[sellable[0][0]].price}"></label>
           <button class="primary">List it</button>
         </div>
-        <small>You get 95% when it sells; the house keeps 5%. Gear you're wearing can't be sold.</small>`
-        : `<p class="hint">Nothing to sell. Buy something in the shop, or take off gear you want to sell.</p>`}
+        <small>You get 95% when it sells; the house keeps 5%. Sell gear from the Gear button.</small>`
+        : `<p class="hint">Nothing to sell. Sell gear from the Gear button.</p>`}
     </form>
     <section class="shelf">
       <h4>For sale</h4>
       ${theirs.length ? `<ul class="rows">${theirs.map((l) => {
         const item = items[l.item_id];
-        const reason = buyReason(l, item, owned, carry);
+        const reason = buyReason(l, item, owned, carry, bagged);
         return `
         <li class="row">
           <div class="row-main">
-            <strong>${esc(item.name)}</strong>
-            <span>Sold by <button class="name-link" data-profile="${l.seller_id}">${esc(l.seller.name)}</button>. Shop price ${money(item.price)}.</span>
-            <dl class="facts">${bonusFacts(item)}</dl>
+            <strong>${listingName(l, item)}</strong>
+            <span>${l.gear ? `${RARITIES[l.gear.rarity]}. ` : ""}Sold by <button class="name-link" data-profile="${l.seller_id}">${esc(l.seller.name)}</button>. Shop price ${money(item.price)}.</span>
+            <dl class="facts">${bonusFacts(l.gear ? { ...l.gear, kind: item.kind } : item)}</dl>
           </div>
           <div class="row-action">
             <button class="primary" data-buy-listing="${l.id}" ${reason ? "disabled" : ""}>Buy ${money(l.price)}</button>
@@ -154,21 +168,26 @@ function marketHtml(items, owned, listings) {
         <h4>Your listings</h4>
         <ul class="rows">${mine.map((l) => `
           <li class="row">
-            <div class="row-main"><strong>${esc(items[l.item_id].name)}</strong><span>Listed for ${money(l.price)}</span></div>
+            <div class="row-main"><strong>${listingName(l, items[l.item_id])}</strong><span>Listed for ${money(l.price)}</span></div>
             <div class="row-action"><button class="secondary" data-cancel-listing="${l.id}">Cancel</button></div>
           </li>`).join("")}</ul>
       </section>` : ""}`;
 }
 
 export async function render(view) {
-  const [items, inventory, listings] = await Promise.all([
+  const [items, inventory, gear, listings] = await Promise.all([
     loadItems(),
     select(supabase.from("inventory").select("item_id, qty")),
+    select(supabase.from("gear").select("item_id").eq("owner_id", game.me.id)),
     mode === "market"
-      ? select(supabase.from("listings").select("id, item_id, price, seller_id, seller:players(name)").order("created_at", { ascending: false }))
+      ? select(supabase.from("listings")
+        .select("id, item_id, price, seller_id, seller:players(name), gear(rarity, strength, defense, speed)")
+        .order("created_at", { ascending: false }))
       : Promise.resolve([]),
   ]);
   const owned = Object.fromEntries(inventory.map((row) => [row.item_id, row.qty]));
+  const bagged = { total: gear.length };
+  for (const g of gear) bagged[g.item_id] = (bagged[g.item_id] ?? 0) + 1;
   view.innerHTML = `
     ${sectionHeader("Store", "Buy from the shop, or trade with other players on the market.")}
     <div class="toggle" role="group" aria-label="Store section">
@@ -176,7 +195,7 @@ export async function render(view) {
       <button data-mode="market" aria-pressed="${mode === "market"}">Market</button>
     </div>
     ${resultBanner(last)}
-    ${mode === "shop" ? shopHtml(items, owned) : marketHtml(items, owned, listings)}`;
+    ${mode === "shop" ? shopHtml(items, owned, bagged) : marketHtml(items, owned, listings, bagged)}`;
 
   const run = (btn, name, args) => async () => {
     const r = await act(btn, () => rpc(name, args));
