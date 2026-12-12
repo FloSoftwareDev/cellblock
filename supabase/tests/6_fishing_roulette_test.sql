@@ -28,7 +28,7 @@ end $$;
 
 delete from inventory;
 update players set cash = 100000, level = 10, energy = 100, hp = max_hp, solitary_until = null, infirmary_until = null,
-  weapon_id = null, armor_id = null, rod_id = null;
+  rod_id = null;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 

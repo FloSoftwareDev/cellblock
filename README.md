@@ -42,7 +42,8 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Crimes** cost energy and pay cash and xp. Get caught and you go to jail, unable to act.
 - **Jobs:** apply at the job desk (coffee shop from level 1, warehouse 3, garage 5, office 8). A shift costs 10 energy, once every 4 hours, and pays $120–320. After 5, 15 and 30 shifts in the same job you're promoted (Worker, Senior, Manager), each paying 40% more. Switching jobs starts you over.
 - **Gym:** 5 energy per session, +1 strength, defense or speed.
-- **Store:** weapons and armor add to your fight stats; one of each can be equipped. Food restores energy and medical supplies restore health, even while locked up. Food has to be carried: your pockets hold 3, and a Little backpack ($500) holds 10. That limit covers the shop and the market; medical supplies aren't limited.
+- **Gear:** five slots: weapon, armor, head, feet and a trinket. What you wear adds to your fight stats. Every piece of gear is its own item (`public.gear`) with a rarity: common, uncommon, rare, epic or legendary. Shop gear is common; each rarity above multiplies the stats (×1.2, ×1.45, ×1.75, ×2.1, give or take 10%). You carry at most 30 pieces, worn ones included. The **Gear** button opens your slots and bag: equip, lock (so it can't be sold or thrown away), throw away, or sell on the market. Listed gear stays in your bag until it sells.
+- **Store:** food restores energy and medical supplies restore health, even while locked up. Food has to be carried: your pockets hold 3, and a Little backpack ($500) holds 10. That limit covers the shop and the market; medical supplies aren't limited.
 - **Fights** cost 10 energy. The faster fighter swings first, strength sets damage, defense reduces it and speed helps dodge. The loser hands over 10% of their cash and spends 15 minutes in hospital. You can't attack your own gang.
 - **Getting out early:** post bail (jail) or pay the hospital for minutes left × level × $40.
 - **Daily bonus:** every 20 hours, $250 + $50 per level and +50 energy.
@@ -71,7 +72,7 @@ Every player has a `discord_id` (their Discord user id, from the login), so the 
 
 The clan bot reads the game through three read-only functions (`supabase/migrations/0016_bot_read.sql`), called with the publishable key, so the bot holds no secret key:
 
-- `bot_profile(discord_id)`: a player's public profile (level, stats, gear, job and rank, gang, jail or hospital time, records held), or null.
+- `bot_profile(discord_id)`: a player's public profile (level, stats, the name of the gear in each slot (`weapon`, `armor`, `head`, `feet`, `trinket`), job and rank, gang, jail or hospital time, records held), or null.
 - `bot_top(board, size)`: a leaderboard, best first: `level`, `cash`, `power` (strength + defense + speed) or `gangs` (members, total level, gang bank, turf and hourly income).
 - `bot_records()`: the fish record board.
 
