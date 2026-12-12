@@ -727,6 +727,43 @@ const PROP = {
   "realty-desk"(ctx, x, y, w) {
     signedDesk(ctx, x, y, w, "HOMES FOR SALE");
   },
+  "pawn-counter"(ctx, x, y, w) {
+    // a glass case of watches, rings and gold chains, with the three balls hanging over it
+    dropShadow(ctx, x, y + 4, w, 24, 4);
+    fillRR(ctx, x, y + 4, w, 24, 4, vgrad(ctx, y + 4, y + 28, "#4a3c30", "#2e251e"));
+    fillRR(ctx, x + 4, y + 7, w - 8, 15, 2, vgrad(ctx, y + 7, y + 22, "#cfe3e6", "#8fb0b5"));
+    const goods = ["#f2c14e", "#c8ccd0", "#f2c14e", "#d6533b"];
+    for (let i = 0; i < (w - 16) / 14; i++) fillRR(ctx, x + 9 + i * 14, y + 11 + (i % 2) * 4, 8, 5, 2.5, goods[i % 4]);
+    ctx.fillStyle = "#f2c14e";
+    for (const [bx, by] of [[w / 2 - 7, -4], [w / 2 + 7, -4], [w / 2, 4]]) {
+      ctx.beginPath();
+      ctx.arc(x + bx, y + by, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  lighthouse(ctx, x, y, w, h) {
+    // a striped tower on a stone base, with a lit lamp room on top
+    dropShadow(ctx, x + 2, y + h - 18, w - 4, 16, 6);
+    fillRR(ctx, x + 2, y + h - 18, w - 4, 16, 6, vgrad(ctx, y + h - 18, y + h, "#9aa29b", "#6f7771"));
+    const top = y + 22;
+    const bottom = y + h - 14;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.3, top);
+    ctx.lineTo(x + w * 0.7, top);
+    ctx.lineTo(x + w * 0.82, bottom);
+    ctx.lineTo(x + w * 0.18, bottom);
+    ctx.closePath();
+    ctx.clip();
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? "#c2412d" : "#efe9de";
+      ctx.fillRect(x, top + (i * (bottom - top)) / 6, w, (bottom - top) / 6 + 1);
+    }
+    ctx.restore();
+    fillRR(ctx, x + w * 0.26, y + 8, w * 0.48, 16, 3, "#2a2f2d");
+    fillRR(ctx, x + w * 0.32, y + 11, w * 0.36, 10, 2, "#ffe08a");
+    fillRR(ctx, x + w * 0.3, y + 2, w * 0.4, 8, 4, "#c2412d");
+  },
   "fish-market"(ctx, x, y, w) {
     // a row of stalls with striped awnings and ice trays of fish
     const stalls = Math.floor(w / (TILE * 1.75));

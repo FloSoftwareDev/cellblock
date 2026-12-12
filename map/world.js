@@ -2,7 +2,7 @@
 // Roads split it into twelve blocks. The jail sits in the top-left block, walled off from the street; the suburbs,
 // with houses players can buy, fill the column on the right.
 
-export const W = 76;
+export const W = 100;
 export const H = 51;
 
 // Tile kinds. Walls and bars block movement; doors and floors don't.
@@ -54,6 +54,7 @@ fill(1, 30, W - 2, 2, T.ROAD);
 fill(18, 1, 2, 44, T.ROAD);
 fill(37, 1, 2, 44, T.ROAD);
 fill(55, 1, 2, 44, T.ROAD);
+fill(75, 1, 2, 44, T.ROAD);
 rooms.city = { x: 1, y: 1, w: W - 2, h: 45 };
 
 // ---------- top left: the jail ----------
@@ -174,9 +175,9 @@ prop("fish-market", 42, 43, 7, 1);
 
 // ---------- the suburbs: lawns, sidewalks along the roads, and houses for sale ----------
 
-for (const [y, h] of [[1, 13], [16, 14], [32, 13]]) fill(57, y, W - 58, h, T.GRASS);
+for (const [y, h] of [[1, 13], [16, 14], [32, 13]]) fill(57, y, 18, h, T.GRASS);
 fill(57, 1, 1, 44, T.PAVEMENT);
-for (const y of [13, 16, 29, 32]) fill(57, y, W - 58, 1, T.PAVEMENT);
+for (const y of [13, 16, 29, 32]) fill(57, y, 18, 1, T.PAVEMENT);
 house("tower", "tower", 58, 2, 5, 6, 60, 8);
 house("apartments", "apartments", 65, 2, 5, 5, 67, 7);
 house("family-1", "family", 71, 2, 3, 3, 72, 5);
@@ -200,6 +201,30 @@ label("SUBURBS", 66, 31 + 0.4);
 for (const [x, y] of [[70, 35], [73, 34], [72, 37], [69, 38]]) prop("tree", x, y);
 label("WOODS", 71.5, 39.4);
 
+// ---------- the harbor: the pawn shop, more houses, and the lighthouse ----------
+
+fill(87, 1, 12, 12, T.GRASS);
+fill(77, 17, 22, 12, T.GRASS);
+fill(77, 33, 6, 12, T.GRASS);
+fill(84, 33, 15, 12, T.BOARDWALK); // the dock
+building("pawn", "PAWN SHOP", 78, 2, 8, 6, T.SHOP, [[81, 8]]);
+prop("shelf", 78, 2, 8, 1);
+prop("pawn-counter", 79, 4, 6, 1);
+house("harbor-apartments", "apartments", 88, 2, 5, 5, 90, 7);
+house("harbor-family-1", "family", 94, 2, 3, 3, 95, 5);
+house("harbor-duplex-1", "duplex", 78, 17, 4, 3, 79, 20);
+house("harbor-starter-1", "starter", 83, 17, 3, 2, 84, 19);
+house("harbor-starter-2", "starter", 87, 17, 3, 2, 88, 19);
+house("harbor-family-2", "family", 92, 17, 3, 3, 93, 20);
+house("harbor-mansion", "mansion", 90, 23, 6, 4, 92, 27);
+house("harbor-shack-1", "shack", 78, 34, 2, 2, 78, 36);
+house("harbor-shack-2", "shack", 81, 34, 2, 2, 81, 36);
+house("harbor-beach", "beach", 78, 40, 3, 3, 79, 43);
+prop("lighthouse", 95, 38, 2, 5);
+prop("bench", 86, 37, 3, 1);
+prop("bench", 86, 41, 3, 1);
+label("HARBOR", 87, 31 + 0.4);
+
 // ---------- parked cars and taxi stands ----------
 
 prop("parked-car", 24, 12, 2, 1, { color: "#7a3b2e" });
@@ -214,6 +239,7 @@ export const TAXI_STANDS = [
   { name: "Park", x: 20, y: 19, ax: 20, ay: 20 },
   { name: "Lake", x: 51, y: 43, ax: 52, ay: 43 },
   { name: "Suburbs", x: 58, y: 13, ax: 57, ay: 12 },
+  { name: "Harbor", x: 86, y: 13, ax: 86, ay: 12 },
 ];
 for (const t of TAXI_STANDS) prop("taxi", t.x, t.y);
 
@@ -240,6 +266,7 @@ const ACTIONS = {
   tank: { label: "Fish tank", verb: "Your catch", kind: "panel", panel: "fishing" },
   "fish-market": { label: "Fish market", verb: "Sell your catch", kind: "panel", panel: "market" },
   "realty-desk": { label: "Realtor", verb: "Property", kind: "panel", panel: "realty" },
+  "pawn-counter": { label: "Pawnbroker", verb: "Pawn gear", kind: "panel", panel: "pawn" },
   "plot-sign": { label: "House", verb: "Look", kind: "plot" },
   "parked-car": { label: "Parked car", verb: "Break in", kind: "city", action: "carjack" },
   taxi: { label: "Taxi stand", verb: "Call a taxi ($25)", kind: "panel", panel: "taxi" },
@@ -272,17 +299,18 @@ export const LOCKUP_SPAWN = { solitary: { x: 3, y: 7 }, infirmary: { x: 12, y: 1
 export const LOCKUP_EXIT = { solitary: { x: 9, y: 15 }, infirmary: { x: 13, y: 15 } };
 
 // The armoured bank truck's route while it's in town (see truckInTown in map/weather.js).
-export const BANK_TRUCK = { kind: "truck", speed: 1.2, points: [[1, 15], [74, 15]] };
+export const BANK_TRUCK = { kind: "truck", speed: 1.2, points: [[1, 15], [W - 2, 15]] };
 
 // Routes walked or driven back and forth (tile waypoints): the jail guard, and traffic on the roads.
 export const PATROLS = [
   { kind: "guard", speed: 1.6, points: [[2, 7], [16, 7]] },
-  { kind: "car", color: "#c2412d", speed: 3, points: [[1, 14], [74, 14]] },
-  { kind: "car", color: "#3f7fbf", speed: 2.4, points: [[74, 15], [1, 15]] },
+  { kind: "car", color: "#c2412d", speed: 3, points: [[1, 14], [W - 2, 14]] },
+  { kind: "car", color: "#3f7fbf", speed: 2.4, points: [[W - 2, 15], [1, 15]] },
   { kind: "car", color: "#e3c04a", speed: 2.6, points: [[38, 1], [38, 44]] },
   { kind: "car", color: "#e9e5db", speed: 2.2, points: [[18, 44], [18, 1]] },
-  { kind: "car", color: "#6a8f3a", speed: 3.2, points: [[74, 31], [1, 31]] },
+  { kind: "car", color: "#6a8f3a", speed: 3.2, points: [[W - 2, 31], [1, 31]] },
   { kind: "car", color: "#8a4fb0", speed: 2.4, points: [[56, 1], [56, 44]] },
+  { kind: "car", color: "#d07a2a", speed: 2.6, points: [[76, 44], [76, 1]] },
 ];
 
 // ---------- queries ----------

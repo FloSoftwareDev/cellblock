@@ -30,7 +30,7 @@ select pg_temp.expect_error($$select buy_property('castle')$$, 'Unknown house');
 do $$ declare m json; before bigint; price bigint; begin
   m := realty_market();
   assert (m->>'index')::numeric between 0.85 and 1.15, 'housing index in range';
-  assert json_array_length(m->'plots') = 16, 'sixteen houses on the map';
+  assert json_array_length(m->'plots') = 26, 'twenty-six houses on the map';
   price := (select (x->>'price')::bigint from json_array_elements(m->'plots') x where x->>'id' = 'starter-1');
   select cash into before from players where id = auth.uid();
   perform buy_property('starter-1');
