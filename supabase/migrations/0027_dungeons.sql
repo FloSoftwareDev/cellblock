@@ -98,6 +98,12 @@ begin
   return json_build_object('message', null);
 end $$;
 
+-- Whether a player's gear bag has room for one more piece.
+create function private.bag_has_room(pid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select count(*) < private.gear_cap() from public.gear g where g.owner_id = pid;
+$$;
+
 -- Hands over what the run found: cash, gear (or the fence's price for gear that doesn't fit), and xp.
 create function private.dungeon_reward(r public.dungeon_runs) returns json
 language plpgsql security definer set search_path = '' as $$
@@ -116,7 +122,7 @@ begin
   select * into d from public.dungeons where id = r.dungeon_id;
   for g in select * from jsonb_array_elements(r.state->'loot'->'gear') loop
     select * into i from public.items where id = g->>'item';
-    if (select count(*) from public.gear where owner_id = r.player_id) < private.gear_cap() then
+    if private.bag_has_room(r.player_id) then
       perform private.give_gear(r.player_id, i.id, (g->>'rarity')::int, 'dungeon');
       kept := kept + 1;
     else
