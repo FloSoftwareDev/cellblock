@@ -27,6 +27,7 @@ The whole game is a top-down city (`views/map.js`, with the layout in `map/world
 - **Other players:** click one to see their profile, attack or pickpocket. Stand next to one and press E to pickpocket.
 - **Jail** (top left, walled off): while you're locked up you're inside it. Nap on your bunk, lift the guard's pockets as he patrols, or dig from the loose tile in your cell and crawl out through a manhole across the street. The guard stops you digging when he's within 3 tiles.
 - **Hospital:** where you wake up after losing a fight.
+- **Dungeons:** the manhole in the alley leads down to **the sewers** (level 3), the stairs downtown next to the bank to **the old subway** (level 8), and the steel door in the jail wall to **the old prison wing** (level 14). See *Dungeons* below.
 - **Night** is 10 PM to 6 AM Amsterdam time, the same clock as the clan bot's night fishing (`map/weather.js` `isNight` and `private.is_night`): the city goes dark and five night fish bite at the water.
 - **Weather** changes every 3 hours, the same for everyone (`map/weather.js` and `private.weather`): rain, fog and storms show over the streets and make fish bite better.
 
@@ -61,6 +62,20 @@ In the database, `solitary_until` means "in jail until" and `infirmary_until` "i
 - **Gangs:** starting one costs $5,000 and needs a 2–4 letter tag. Anyone can join. If the leader leaves, the highest-level member takes over; an empty gang is disbanded. Gangs raid parts of town for hourly income.
 - **City chat:** live chat for everyone, at most one message every 3 seconds.
 - **Levels:** each level needs level × 100 xp and adds 5 max energy and 10 max health.
+
+## Dungeons
+
+A run costs energy (15, 20 or 25) and takes you to a dungeon of three floors of rooms and corridors, different every run. Mobs wander until you come close and then chase you; you walk a little faster than they do, so you can get away, slowly. Fights use your strength, defense and speed with your gear, worked out like a fight in the city: strength sets the damage, defense soaks some of it, speed shortens the time between your swings and helps you dodge. Your stats are fixed when the run starts.
+
+- Walk with WASD or the arrow keys (on a phone, drag your finger), swing with Space, a click or the Swing button, and press E or Use on the ladder or the stairs.
+- Killed mobs drop cash, and now and then gear. Rarer gear drops deeper down; the boss on the last floor always drops something rare or better, and is the only way to find legendary gear.
+- The ladder in the first room of every floor takes you back up with everything you found. Gear that doesn't fit in your bag is sold to the fence for half its shop price. You also get 3 xp a kill and 50 for the boss.
+- Die and you're back at the entrance with nothing from the run. Pause, or close the tab, and the run waits 30 minutes for you.
+- Boss kills and epic or legendary finds go to the clan bot's feed (kind `dungeon`).
+
+**How it's kept honest.** The whole dungeon is a simulation in `supabase/functions/_shared/dungeon.js` that moves in fixed ticks, 20 a second, with its own seeded random numbers, so the same inputs always give the same run. The page runs it live, so playing feels instant, and every few seconds sends the keys you pressed (one character per tick) to the `dungeon` Edge Function (`supabase/functions/dungeon/`). That replays them with the same code and saves the result through `public.dungeon_save`, which only the service role can call and which hands out the loot when a run ends at the ladder. The browser never says what happened, only what was pressed, and it can't press faster than the clock.
+
+To deploy the function: `supabase functions deploy dungeon` (or with the Supabase connector). The tests for the simulation run with `node --test supabase/tests/dungeon.test.js`, and `run.sh` runs them too.
 
 ## Admin panel
 

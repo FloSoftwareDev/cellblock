@@ -13,3 +13,4 @@ for test in $(ls *_test.sql | sort -n); do
   psql -v ON_ERROR_STOP=1 -d "$DB" -f "$test"
 done
 dropdb "$DB"
+node --test dungeon.test.js
