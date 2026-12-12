@@ -498,3 +498,23 @@ button.hold:hover { border-color: var(--panel-line); }
   .gear-row .row-action { justify-items: start; text-align: left; flex-basis: 100%; }
   .gear-row .buy-use { flex-wrap: wrap; }
 }
+
+/* Dungeons: the run fills the world's place, with its own health, loot and buttons over it. */
+.dungeon-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.dungeon-hud { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: min(420px, calc(100% - 32px)); display: grid; gap: 6px;
+  padding: 12px 14px; background: rgba(26,34,30,.86); border-top: 4px solid var(--orange); pointer-events: none; }
+.dungeon-title { font-family: var(--stencil); font-size: 22px; letter-spacing: .04em; }
+.dungeon-title span { font-family: var(--body); font-size: 14px; color: var(--concrete-dim); margin-left: 8px; }
+.dungeon-loot { font-size: 14px; }
+.dungeon-hint { font-weight: 700; color: #f2c14e; }
+.dungeon-keys { font-size: 13px; color: var(--concrete-dim); }
+.dungeon-pad { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+.dungeon-pad .primary { min-width: 96px; min-height: 56px; }
+.dungeon-end { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100% - 32px)); height: max-content; padding: 24px;
+  background: var(--panel-deep); border-top: 8px solid var(--orange); display: grid; gap: 12px; }
+.dungeon-end[hidden] { display: none; }
+.dungeon-end h3 { margin: 0; font-family: var(--stencil); font-size: 30px; }
+.dungeon-end p { margin: 0; }
+@media (max-width: 760px) {
+  .dungeon-hud { top: auto; bottom: 88px; }
+}

@@ -76,6 +76,8 @@ fill(2, 10, 15, 3, T.ASPHALT);
 prop("bench", 3, 11, 3, 1);
 prop("bench", 12, 11, 3, 1);
 fill(8, 13, 3, 1, T.BARS); // the gate onto the street
+tiles[13][13] = T.DOOR;
+prop("wing-door", 13, 13); // the shut-down old wing, a dungeon
 label("JAIL", 9.5, 12.4);
 LAMPS.push([5, 7.5], [12, 7.5]);
 
@@ -160,6 +162,7 @@ prop("bench", 22, 43, 3, 1);
 prop("dumpster", 21, 40, 2, 1);
 prop("dumpster", 34, 42, 2, 1);
 prop("drain", 27, 41, 2, 1);
+prop("manhole", 30, 42); // down into the sewers, a dungeon
 label("ALLEY", 28, 43.4);
 
 // ---------- bottom right: the lake ----------
@@ -200,6 +203,7 @@ label("WOODS", 71.5, 39.4);
 // ---------- parked cars and taxi stands ----------
 
 prop("parked-car", 24, 12, 2, 1, { color: "#7a3b2e" });
+prop("subway", 34, 12, 2, 1); // the closed subway line, a dungeon
 prop("parked-car", 41, 12, 2, 1, { color: "#3f6f9f" });
 prop("parked-car", 70, 13, 2, 1, { color: "#e9e5db" });
 prop("parked-car", 70, 32, 2, 1, { color: "#c9a227" });
@@ -257,6 +261,9 @@ const ACTIONS = {
   car: { label: "Garage", verb: "Work a shift", kind: "work", job: "garage" },
   desk: { label: "Office", verb: "Work a shift", kind: "work", job: "office" },
   tree: { label: "Tree", verb: "Chop wood", kind: "chop" },
+  manhole: { label: "Manhole", verb: "Climb into the sewers", kind: "dungeon", dungeon: "sewers", note: "Level 3+" },
+  subway: { label: "Old subway", verb: "Go down to the tracks", kind: "dungeon", dungeon: "subway", note: "Level 8+" },
+  "wing-door": { label: "Old wing", verb: "Break into the old wing", kind: "dungeon", dungeon: "wing", note: "Level 14+" },
 };
 
 // Where you appear: at home in your apartment; inside jail or hospital while locked up; at the door when let out.

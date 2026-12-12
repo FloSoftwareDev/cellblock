@@ -545,6 +545,41 @@ const PROP = {
     ctx.fillStyle = "rgba(255,255,255,.18)";
     fillRR(ctx, x + 10, y + 8, w * 0.35, 3, 1.5, ctx.fillStyle);
   },
+  manhole(ctx, x, y) {
+    const cx = x + TILE / 2;
+    const cy = y + TILE / 2;
+    ctx.fillStyle = vgrad(ctx, cy - 13, cy + 13, "#55605a", "#2c302e");
+    ctx.beginPath();
+    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.14)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(120,200,140,.45)";
+    ctx.fillRect(cx - 7, cy - 1, 14, 2);
+  },
+  subway(ctx, x, y, w, h) {
+    dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 4);
+    fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 4, "#1d2321");
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = `rgba(207,203,194,${0.5 - i * 0.1})`;
+      ctx.fillRect(x + 6, y + 6 + i * 5, w - 12, 2);
+    }
+    fillRR(ctx, x + w / 2 - 14, y - 6, 28, 10, 2, "#2c5a9a");
+    ctx.fillStyle = "#e9e5db";
+    ctx.font = "700 7px Archivo, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SUBWAY", x + w / 2, y + 1.5);
+  },
+  "wing-door"(ctx, x, y) {
+    fillRR(ctx, x + 3, y + 2, TILE - 6, TILE - 4, 2, "#3b3f3d");
+    ctx.fillStyle = "#2a2d2c";
+    for (let i = 0; i < 3; i++) ctx.fillRect(x + 6, y + 7 + i * 7, TILE - 12, 2);
+    ctx.fillStyle = "#c2412d";
+    ctx.fillRect(x + 5, y + 4, TILE - 10, 3);
+  },
   drain(ctx, x, y, w) {
     dropShadow(ctx, x + 4, y + 6, w - 8, 20, 3);
     fillRR(ctx, x + 4, y + 6, w - 8, 20, 3, "#2a2f2d");

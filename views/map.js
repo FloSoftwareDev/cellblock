@@ -304,6 +304,7 @@ function useAction(action) {
   if (action.kind === "truck") return robTruck();
   if (action.kind === "work") return workShift(action.job);
   if (action.kind === "chop") return chop();
+  if (action.kind === "dungeon") return hooks.enterDungeon(action.dungeon, { x: me.x, y: me.y });
   if (action.kind === "pick" || action.kind === "pick-guard") return pickpocket(action.target);
   hooks.openPanel(action.panel);
 }
@@ -635,7 +636,8 @@ export function taxiTo(stand) {
 
 // ---------- lifecycle ----------
 
-export async function start(container, appHooks) {
+// at: where to stand, e.g. back at a dungeon's entrance; otherwise home (or inside, while locked up).
+export async function start(container, appHooks, at = null) {
   hooks = appHooks;
   // Pre-render at the screen's pixel density (at least 2x) so nothing looks pixelated.
   if (!worldImage) {
@@ -645,6 +647,7 @@ export async function start(container, appHooks) {
     worldImage = await renderWorld(worldScale);
   }
   placeMe(regionFor(game.me));
+  if (at && me.confinedTo === "city") Object.assign(me, { x: at.x, y: at.y, fromX: at.x, fromY: at.y });
   container.innerHTML = `<canvas id="mapCanvas" tabindex="0" aria-label="Prison map. Arrow keys or WASD to walk, E to use what you're standing next to, M for the minimap. Click or tap to walk somewhere."></canvas>
     <div id="fx" class="fx" hidden><span></span></div>`;
   canvas = container.querySelector("canvas");

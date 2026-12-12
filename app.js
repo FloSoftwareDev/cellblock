@@ -1,8 +1,9 @@
 import { supabase, rpc, select } from "./api.js";
 import { GAME_NAME } from "./config.js";
 import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, loadWorn, effectiveStats, releaseCost, dailyReadyAt, RARITIES } from "./state.js";
-import { esc, money, timer, clock, act } from "./ui.js";
+import { esc, money, timer, clock, act, toast } from "./ui.js";
 import * as world from "./views/map.js";
+import * as dungeon from "./views/dungeon.js";
 import * as yard from "./views/yard.js";
 import * as crimes from "./views/crimes.js";
 import * as commissary from "./views/commissary.js";
@@ -262,6 +263,32 @@ async function tick() {
   }
 }
 
+// ---------- dungeons ----------
+
+// Leaves the city for a dungeon run, and comes back up at the entrance (at) when it's over.
+async function enterDungeon(id, at) {
+  let run;
+  try {
+    run = await rpc("start_dungeon", { dungeon_id: id });
+  } catch (err) {
+    toast(err.message, "bad");
+    return;
+  }
+  await refreshMe();
+  if (run.dungeon_id !== id) toast("You have a run going already. Picking it up.", "info");
+  const row = await select(supabase.from("dungeons").select("*").eq("id", run.dungeon_id).single());
+  const container = document.getElementById("world");
+  world.stop();
+  document.getElementById("action").hidden = true;
+  await dungeon.start(container, run, row, async () => {
+    dungeon.stop();
+    await refreshMe();
+    await world.start(container, worldHooks, at);
+  });
+}
+
+const worldHooks = { openPanel, openProfile, enterDungeon, panelOpen: () => !!panel };
+
 // ---------- start ----------
 
 async function start(session) {
@@ -269,7 +296,7 @@ async function start(session) {
   renderShell();
   await refreshMe();
   renderWeather();
-  await world.start(document.getElementById("world"), { openPanel, openProfile, panelOpen: () => !!panel });
+  await world.start(document.getElementById("world"), worldHooks);
   const events = await select(supabase.from("events").select("id").limit(1));
   document.getElementById("welcome").hidden = events.length > 0;
 }
