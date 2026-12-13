@@ -114,7 +114,7 @@ begin
     perform private.add_xp(p.id, 3);
     if roll < 0.1 then
       item := (array['bandana', 'sneakers', 'hard-hat', 'steel-toes'])[1 + floor(random() * 4)::int];
-      if (select count(*) from public.gear g where g.owner_id = p.id) >= private.gear_cap() then
+      if not private.bag_has_room(p.id) then
         gain := (select price / 4 from public.items where id = item);
         update public.players set cash = cash + gain where id = p.id;
         return json_build_object('found', 'cash', 'cash', gain,
