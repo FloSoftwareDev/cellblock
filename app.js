@@ -1,8 +1,10 @@
 import { supabase, rpc, select } from "./api.js";
 import { GAME_NAME } from "./config.js";
 import { game, onPlayerChange, refreshMe, lockdown, nextRegen, loadItems, loadWorn, effectiveStats, releaseCost, dailyReadyAt, RARITIES } from "./state.js";
-import { esc, money, timer, clock, act } from "./ui.js";
+import { esc, money, timer, clock, act, toast } from "./ui.js";
 import * as world from "./views/map.js";
+import * as dungeon from "./views/dungeon.js";
+import * as interior from "./views/interior.js";
 import * as yard from "./views/yard.js";
 import * as crimes from "./views/crimes.js";
 import * as commissary from "./views/commissary.js";
@@ -18,10 +20,12 @@ import * as market from "./views/market.js";
 import * as house from "./views/house.js";
 import * as taxi from "./views/taxi.js";
 import * as inventory from "./views/inventory.js";
+import * as stash from "./views/stash.js";
+import * as pawn from "./views/pawn.js";
 import { weatherAt, isNight } from "./map/weather.js";
 
 // Pop-ups that open over the map, from objects in the world or the buttons on screen.
-const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory };
+const PANELS = { yard, crimes, commissary, casino, gangs, ranks, fishing, admin, jobs, bank, realty, market, house, taxi, inventory, stash, pawn };
 
 const app = document.getElementById("app");
 let panel = null; // key of the open panel
@@ -96,7 +100,7 @@ function renderShell() {
 // ---------- panels ----------
 
 async function renderPanel() {
-  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile, close: closePanel, arg: panelArg });
+  await PANELS[panel].render(document.getElementById("panelBody"), { go: openPanel, openProfile, close: closePanel, enterHouse, arg: panelArg });
 }
 
 async function openPanel(key, arg = null) {
@@ -262,6 +266,48 @@ async function tick() {
   }
 }
 
+// ---------- dungeons ----------
+
+// Leaves the city for a dungeon run, and comes back up at the entrance (at) when it's over.
+async function enterDungeon(id, at) {
+  let run;
+  try {
+    run = await rpc("start_dungeon", { dungeon_id: id });
+  } catch (err) {
+    toast(err.message, "bad");
+    return;
+  }
+  await refreshMe();
+  if (run.dungeon_id !== id) toast("You have a run going already. Picking it up.", "info");
+  const row = await select(supabase.from("dungeons").select("*").eq("id", run.dungeon_id).single());
+  const container = document.getElementById("world");
+  world.stop();
+  document.getElementById("action").hidden = true;
+  await dungeon.start(container, run, row, async () => {
+    dungeon.stop();
+    await refreshMe();
+    await world.start(container, worldHooks, at);
+  });
+}
+
+// ---------- houses ----------
+
+// Walks into a house from its panel, and back out onto the street where you were standing.
+async function enterHouse(visit) {
+  const at = world.position();
+  closePanel();
+  const container = document.getElementById("world");
+  world.stop();
+  document.getElementById("action").hidden = true;
+  interior.start(container, visit, worldHooks, async () => {
+    interior.stop();
+    closePanel();
+    await world.start(container, worldHooks, at);
+  });
+}
+
+const worldHooks = { openPanel, openProfile, enterDungeon, panelOpen: () => !!panel };
+
 // ---------- start ----------
 
 async function start(session) {
@@ -269,7 +315,7 @@ async function start(session) {
   renderShell();
   await refreshMe();
   renderWeather();
-  await world.start(document.getElementById("world"), { openPanel, openProfile, panelOpen: () => !!panel });
+  await world.start(document.getElementById("world"), worldHooks);
   const events = await select(supabase.from("events").select("id").limit(1));
   document.getElementById("welcome").hidden = events.length > 0;
 }

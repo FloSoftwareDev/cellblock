@@ -178,7 +178,7 @@ export async function render(view) {
   const [items, inventory, gear, listings] = await Promise.all([
     loadItems(),
     select(supabase.from("inventory").select("item_id, qty")),
-    select(supabase.from("gear").select("item_id").eq("owner_id", game.me.id)),
+    select(supabase.from("gear").select("item_id").eq("owner_id", game.me.id).is("stash_id", null)),
     mode === "market"
       ? select(supabase.from("listings")
         .select("id, item_id, price, seller_id, seller:players(name), gear(rarity, strength, defense, speed)")
