@@ -518,3 +518,12 @@ button.hold:hover { border-color: var(--panel-line); }
 @media (max-width: 760px) {
   .dungeon-hud { top: auto; bottom: 88px; }
 }
+
+/* Inside a house: the address on top, the action prompt at the bottom like in the city. */
+.interior-title { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: grid; text-align: center;
+  padding: 10px 18px; background: rgba(26,34,30,.86); border-top: 4px solid var(--orange); pointer-events: none; white-space: nowrap; }
+.interior-title strong { font-family: var(--stencil); font-size: 22px; letter-spacing: .04em; }
+.interior-title span { font-size: 14px; color: var(--concrete-dim); }
+@media (max-width: 760px) {
+  .interior-prompt { bottom: 88px; }
+}
