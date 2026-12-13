@@ -246,10 +246,14 @@ const CITY_FLOATS = {
   fountain: (r) => r.win ? ["+$" + r.win, "#8fc79b"] : ["Splash", "#cfcbc2"],
   hoops: (r) => r.scored ? ["Swish! +1 Speed", "#e8661f"] : ["Brick", "#cfcbc2"],
   dumpster: (r) => r.found === "cash" ? ["+$" + r.cash, "#8fc79b"] : r.found === "bait" ? ["+3 bread", "#cfcbc2"] : ["Junk", "#cfcbc2"],
+  scrap: (r) => r.found === "cash" ? ["+$" + r.cash, "#8fc79b"] : r.found === "gear" ? ["Gear!", "#e8c15a"] : ["Rust", "#cfcbc2"],
+  match: (r) => r.won ? ["Win! +1 Str +1 Spd", "#e8661f"] : ["Lost", "#cfcbc2"],
 };
 
+const LIFTING = new Set(["hoops", "dumpster", "scrap", "match"]);
+
 function cityAction(action) {
-  return perform(action === "hoops" || action === "dumpster" ? "lift" : null, async () => {
+  return perform(LIFTING.has(action) ? "lift" : null, async () => {
     const r = await rpc("city_action", { action });
     if (r.caught) return arrested(r.message);
     toast(r.message, "good");
