@@ -70,23 +70,34 @@ end $$;
 
 -- ---------- market ----------
 reset role;
-delete from inventory;
-update players set weapon_id = null, armor_id = null, level = 10, cash = 100000;
-insert into inventory values ('00000000-0000-0000-0000-00000000000a', 'shiv', 1), ('00000000-0000-0000-0000-00000000000a', 'noodles', 2);
-update players set weapon_id = 'shiv' where name = 'Alice';
+delete from inventory where player_id is not null;
+delete from gear where owner_id is not null;
+update players set level = 10, cash = 100000 where id is not null;
+insert into inventory values ('00000000-0000-0000-0000-00000000000a', 'noodles', 2);
+insert into gear (owner_id, item_id, strength, defense, speed, slot, source)
+  values ('00000000-0000-0000-0000-00000000000a', 'shiv', 14, 0, 2, 'weapon', 'shop');
 set role authenticated;
 
-select pg_temp.expect_error($$select list_item('shiv', 1000)$$, 'Take off');
+select pg_temp.expect_error(format('select list_gear(%s, 1000)', (select id from gear where item_id = 'shiv')), 'Take off');
+select pg_temp.expect_error($$select list_item('shiv', 1000)$$, 'gear bag');
 select pg_temp.expect_error($$select list_item('coffee', 100)$$, 'have any');
 select pg_temp.expect_error($$select list_item('noodles', 0)$$, 'between $1');
 do $$ begin
-  perform equip_item('shiv');
-  perform list_item('shiv', 2000);
+  perform equip_gear((select id from gear where item_id = 'shiv'));
+  perform lock_gear((select id from gear where item_id = 'shiv'));
+end $$;
+select pg_temp.expect_error(format('select list_gear(%s, 1000)', (select id from gear where item_id = 'shiv')), 'Unlock');
+do $$ begin
+  perform lock_gear((select id from gear where item_id = 'shiv'));
+  perform list_gear((select id from gear where item_id = 'shiv'), 2000);
   perform list_item('noodles', 100);
-  assert (select count(*) from inventory where item_id = 'shiv') = 0, 'listed gear leaves the inventory';
+  assert (select owner_id from gear where item_id = 'shiv') = auth.uid(), 'listed gear stays with the seller';
   assert (select qty from inventory where item_id = 'noodles') = 1, 'one noodle listed, one kept';
   raise notice 'PASS listing';
 end $$;
+select pg_temp.expect_error(format('select list_gear(%s, 1000)', (select id from gear where item_id = 'shiv')), 'already listed');
+select pg_temp.expect_error(format('select equip_gear(%s)', (select id from gear where item_id = 'shiv')), 'Cancel the listing');
+select pg_temp.expect_error(format('select discard_gear(%s)', (select id from gear where item_id = 'shiv')), 'Cancel the listing');
 select pg_temp.expect_error(format('select buy_listing(%s)', (select id from listings where item_id = 'shiv')), 'own listing');
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
@@ -96,9 +107,11 @@ begin
   select cash into seller_before from players where name = 'Alice';
   select cash into buyer_before from players where name = 'Bob';
   perform buy_listing((select id from listings where item_id = 'shiv'));
+  perform equip_gear((select id from gear where item_id = 'shiv'));
   assert (select cash from players where name = 'Bob') = buyer_before - 2000, 'buyer pays the price';
   assert (select cash from players where name = 'Alice') = seller_before + 1900, 'seller gets 95%';
-  assert (select qty from inventory where item_id = 'shiv' and player_id = auth.uid()) = 1, 'buyer gets the item';
+  assert (select owner_id from gear where item_id = 'shiv') = auth.uid(), 'buyer gets the gear';
+  assert (select count(*) from listings where item_id = 'shiv') = 0, 'the listing is gone';
   raise notice 'PASS buying a listing (house keeps $100)';
 end $$;
 select pg_temp.expect_error(format('select cancel_listing(%s)', (select id from listings where item_id = 'noodles')), 'isn''t yours');

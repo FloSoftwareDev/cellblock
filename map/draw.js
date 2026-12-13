@@ -143,9 +143,9 @@ function drawWall(ctx, x, y) {
 }
 
 // Ambient occlusion: a soft dark gradient on floors along the walls above and beside them.
-function drawWallShadows(ctx) {
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
+function drawWallShadows(ctx, a) {
+  for (let y = a.y0; y < a.y1; y++) {
+    for (let x = a.x0; x < a.x1; x++) {
       if (isWall(x, y)) continue;
       const px = x * TILE;
       const py = y * TILE;
@@ -167,9 +167,9 @@ function drawWallShadows(ctx) {
   }
 }
 
-function drawBars(ctx) {
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
+function drawBars(ctx, a) {
+  for (let y = a.y0; y < a.y1; y++) {
+    for (let x = a.x0; x < a.x1; x++) {
       if (tiles[y][x] !== T.BARS) continue;
       const px = x * TILE;
       const py = y * TILE;
@@ -348,7 +348,7 @@ const PROP = {
     dropShadow(ctx, x, y + 2, w, 26, 3);
     fillRR(ctx, x, y + 2, w, 26, 3, vgrad(ctx, y + 2, y + 28, "#6b5847", "#4a3c30"));
     const goods = ["#d6533b", "#f2c14e", "#e2e8e5", "#5d7f6e"];
-    for (let i = 0; i < 14; i++) fillRR(ctx, x + 5 + i * 18, y + 6 + (i % 2) * 10, 12, 8, 2, goods[i % 4]);
+    for (let i = 0; i < Math.floor((w - 5) / 18); i++) fillRR(ctx, x + 5 + i * 18, y + 6 + (i % 2) * 10, 12, 8, 2, goods[i % 4]);
   },
   "card-table"(ctx, x, y, w, h) {
     dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 14);
@@ -545,6 +545,41 @@ const PROP = {
     ctx.fillStyle = "rgba(255,255,255,.18)";
     fillRR(ctx, x + 10, y + 8, w * 0.35, 3, 1.5, ctx.fillStyle);
   },
+  manhole(ctx, x, y) {
+    const cx = x + TILE / 2;
+    const cy = y + TILE / 2;
+    ctx.fillStyle = vgrad(ctx, cy - 13, cy + 13, "#55605a", "#2c302e");
+    ctx.beginPath();
+    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.14)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(120,200,140,.45)";
+    ctx.fillRect(cx - 7, cy - 1, 14, 2);
+  },
+  subway(ctx, x, y, w, h) {
+    dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 4);
+    fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 4, "#1d2321");
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = `rgba(207,203,194,${0.5 - i * 0.1})`;
+      ctx.fillRect(x + 6, y + 6 + i * 5, w - 12, 2);
+    }
+    fillRR(ctx, x + w / 2 - 14, y - 6, 28, 10, 2, "#2c5a9a");
+    ctx.fillStyle = "#e9e5db";
+    ctx.font = "700 7px Archivo, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SUBWAY", x + w / 2, y + 1.5);
+  },
+  "wing-door"(ctx, x, y) {
+    fillRR(ctx, x + 3, y + 2, TILE - 6, TILE - 4, 2, "#3b3f3d");
+    ctx.fillStyle = "#2a2d2c";
+    for (let i = 0; i < 3; i++) ctx.fillRect(x + 6, y + 7 + i * 7, TILE - 12, 2);
+    ctx.fillStyle = "#c2412d";
+    ctx.fillRect(x + 5, y + 4, TILE - 10, 3);
+  },
   drain(ctx, x, y, w) {
     dropShadow(ctx, x + 4, y + 6, w - 8, 20, 3);
     fillRR(ctx, x + 4, y + 6, w - 8, 20, 3, "#2a2f2d");
@@ -553,7 +588,7 @@ const PROP = {
     ctx.fillStyle = "rgba(120,200,140,.35)";
     ctx.fillRect(x + 8, y + 18, w - 16, 5);
   },
-  sea(ctx, x, y, w, h) {
+  sea(ctx, x, y, w, h, p) {
     const water = ctx.createLinearGradient(0, y, 0, y + h);
     water.addColorStop(0, "#3f8a96");
     water.addColorStop(0.3, "#22606f");
@@ -572,8 +607,9 @@ const PROP = {
         ctx.stroke();
       }
     }
-    // the pier
-    const px = x + 44 * TILE;
+    // the pier, on the stretch of sea that has one
+    if (p.pier === undefined) return;
+    const px = x + p.pier * TILE;
     fillRR(ctx, px, y - 2, TILE * 2, TILE * 3, 2, vgrad(ctx, y, y + TILE * 3, "#a27a52", "#7b5a3b"));
     ctx.fillStyle = "rgba(0,0,0,.2)";
     for (let i = 1; i < 9; i++) ctx.fillRect(px, y - 2 + i * 10.5, TILE * 2, 1);
@@ -692,6 +728,147 @@ const PROP = {
   "realty-desk"(ctx, x, y, w) {
     signedDesk(ctx, x, y, w, "HOMES FOR SALE");
   },
+  "pawn-counter"(ctx, x, y, w) {
+    // a glass case of watches, rings and gold chains, with the three balls hanging over it
+    dropShadow(ctx, x, y + 4, w, 24, 4);
+    fillRR(ctx, x, y + 4, w, 24, 4, vgrad(ctx, y + 4, y + 28, "#4a3c30", "#2e251e"));
+    fillRR(ctx, x + 4, y + 7, w - 8, 15, 2, vgrad(ctx, y + 7, y + 22, "#cfe3e6", "#8fb0b5"));
+    const goods = ["#f2c14e", "#c8ccd0", "#f2c14e", "#d6533b"];
+    for (let i = 0; i < (w - 16) / 14; i++) fillRR(ctx, x + 9 + i * 14, y + 11 + (i % 2) * 4, 8, 5, 2.5, goods[i % 4]);
+    ctx.fillStyle = "#f2c14e";
+    for (const [bx, by] of [[w / 2 - 7, -4], [w / 2 + 7, -4], [w / 2, 4]]) {
+      ctx.beginPath();
+      ctx.arc(x + bx, y + by, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  pitch(ctx, x, y, w, h) {
+    // a mown football pitch with white lines and a goal at each end
+    fillRR(ctx, x, y, w, h, 4, "#4f8a3f");
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    for (let i = 0; i < w; i += 2 * TILE) ctx.fillRect(x + i, y, TILE, h);
+    ctx.strokeStyle = "rgba(240,240,235,.8)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 8, y + 8, w - 16, h - 16);
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y + 8);
+    ctx.lineTo(x + w / 2, y + h - 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, 2 * TILE, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const gx of [x + 8, x + w - 8 - 3 * TILE]) ctx.strokeRect(gx, y + h / 2 - 2.5 * TILE, 3 * TILE, 5 * TILE);
+    ctx.fillStyle = "#e9e5db";
+    fillRR(ctx, x + 2, y + h / 2 - TILE, 6, 2 * TILE, 2, "#e9e5db");
+    fillRR(ctx, x + w - 8, y + h / 2 - TILE, 6, 2 * TILE, 2, "#e9e5db");
+  },
+  bleachers(ctx, x, y, w, h) {
+    dropShadow(ctx, x, y, w, h, 3);
+    const seats = ["#c2412d", "#e9e5db", "#3f6f9f"];
+    for (let r = 0; r < 4; r++) fillRR(ctx, x, y + (r * h) / 4, w, h / 4 - 2, 2, shade(seats[r % 3], -r * 6));
+  },
+  scrap(ctx, x, y, w, h) {
+    // a heap of rusted metal, tyres and an old car door
+    dropShadow(ctx, x + 2, y + 6, w - 4, h - 8, 10);
+    ctx.fillStyle = "#6b5a4a";
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + h - 2);
+    ctx.lineTo(x + w * 0.35, y + 6);
+    ctx.lineTo(x + w * 0.6, y + 14);
+    ctx.lineTo(x + w * 0.8, y + 4);
+    ctx.lineTo(x + w - 4, y + h - 2);
+    ctx.closePath();
+    ctx.fill();
+    fillRR(ctx, x + w * 0.2, y + h * 0.45, 22, 12, 2, "#8a4f2a");
+    fillRR(ctx, x + w * 0.55, y + h * 0.5, 18, 10, 2, "#5f6b66");
+    for (const [tx, ty] of [[0.15, 0.75], [0.75, 0.7]]) {
+      ctx.fillStyle = "#1e2220";
+      ctx.beginPath();
+      ctx.arc(x + w * tx, y + h * ty, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#4a4f4c";
+      ctx.beginPath();
+      ctx.arc(x + w * tx, y + h * ty, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  machine(ctx, x, y, w, h) {
+    // a factory press: a steel body, a warning stripe and a glowing control panel
+    dropShadow(ctx, x + 2, y + 2, w - 4, h - 4, 4);
+    fillRR(ctx, x + 2, y + 2, w - 4, h - 4, 4, vgrad(ctx, y, y + h, "#7d8783", "#4f5855"));
+    ctx.save();
+    rr(ctx, x + 2, y + h - 12, w - 4, 8, 2);
+    ctx.clip();
+    for (let i = -8; i < w; i += 10) {
+      ctx.fillStyle = "#e3c04a";
+      ctx.beginPath();
+      ctx.moveTo(x + i, y + h - 4);
+      ctx.lineTo(x + i + 5, y + h - 12);
+      ctx.lineTo(x + i + 10, y + h - 12);
+      ctx.lineTo(x + i + 5, y + h - 4);
+      ctx.fill();
+    }
+    ctx.restore();
+    fillRR(ctx, x + 8, y + 8, 18, 12, 2, "#1e2220");
+    ctx.fillStyle = "#8fc79b";
+    ctx.fillRect(x + 11, y + 11, 5, 3);
+    ctx.fillStyle = "#c2412d";
+    ctx.fillRect(x + 18, y + 11, 5, 3);
+  },
+  crops(ctx, x, y, w, h) {
+    // a ploughed field in rows, with something green coming up
+    fillRR(ctx, x, y, w, h, 4, "#7a5a3a");
+    for (let r = 6; r < h - 4; r += 10) {
+      ctx.fillStyle = "rgba(0,0,0,.18)";
+      ctx.fillRect(x + 4, y + r + 5, w - 8, 2);
+      ctx.fillStyle = "#7fa84a";
+      for (let i = 8; i < w - 8; i += 9) {
+        ctx.beginPath();
+        ctx.arc(x + i + ((r / 10) % 2) * 4, y + r + 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  },
+  barn(ctx, x, y, w, h) {
+    dropShadow(ctx, x + 2, y + 4, w - 4, h - 4, 4);
+    fillRR(ctx, x + 2, y + h * 0.35, w - 4, h * 0.65 - 2, 3, vgrad(ctx, y + h * 0.35, y + h, "#a8432f", "#7d2f20"));
+    fillRR(ctx, x, y, w, h * 0.42, 4, vgrad(ctx, y, y + h * 0.42, "#5a4636", "#3e2f24"));
+    const dx = x + w / 2 - 14;
+    const dy = y + h - 30;
+    fillRR(ctx, dx, dy, 28, 28, 2, "#e9e5db");
+    fillRR(ctx, dx + 3, dy + 3, 22, 25, 1, "#8a3324");
+    ctx.strokeStyle = "#e9e5db";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(dx + 3, dy + 3);
+    ctx.lineTo(dx + 25, dy + 28);
+    ctx.moveTo(dx + 25, dy + 3);
+    ctx.lineTo(dx + 3, dy + 28);
+    ctx.stroke();
+  },
+  lighthouse(ctx, x, y, w, h) {
+    // a striped tower on a stone base, with a lit lamp room on top
+    dropShadow(ctx, x + 2, y + h - 18, w - 4, 16, 6);
+    fillRR(ctx, x + 2, y + h - 18, w - 4, 16, 6, vgrad(ctx, y + h - 18, y + h, "#9aa29b", "#6f7771"));
+    const top = y + 22;
+    const bottom = y + h - 14;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.3, top);
+    ctx.lineTo(x + w * 0.7, top);
+    ctx.lineTo(x + w * 0.82, bottom);
+    ctx.lineTo(x + w * 0.18, bottom);
+    ctx.closePath();
+    ctx.clip();
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? "#c2412d" : "#efe9de";
+      ctx.fillRect(x, top + (i * (bottom - top)) / 6, w, (bottom - top) / 6 + 1);
+    }
+    ctx.restore();
+    fillRR(ctx, x + w * 0.26, y + 8, w * 0.48, 16, 3, "#2a2f2d");
+    fillRR(ctx, x + w * 0.32, y + 11, w * 0.36, 10, 2, "#ffe08a");
+    fillRR(ctx, x + w * 0.3, y + 2, w * 0.4, 8, 4, "#c2412d");
+  },
   "fish-market"(ctx, x, y, w) {
     // a row of stalls with striped awnings and ice trays of fish
     const stalls = Math.floor(w / (TILE * 1.75));
@@ -731,10 +908,11 @@ const PROP = {
 };
 
 // Warm pools of light from ceiling lamps (positions from the world), added on top of the finished floor.
-function drawLights(ctx) {
+function drawLights(ctx, a) {
   ctx.save();
   ctx.globalCompositeOperation = "soft-light";
   for (const [lx, ly] of LAMPS) {
+    if (lx < a.x0 - 5 || lx > a.x1 + 5 || ly < a.y0 - 5 || ly > a.y1 + 5) continue;
     const g = ctx.createRadialGradient(lx * TILE, ly * TILE, 0, lx * TILE, ly * TILE, 5 * TILE);
     g.addColorStop(0, "rgba(255,236,200,.55)");
     g.addColorStop(1, "rgba(255,236,200,0)");
@@ -747,10 +925,11 @@ function drawLights(ctx) {
 // Floors light enough to need dark lettering.
 const LIGHT_FLOORS = new Set([T.FLOOR, T.CELL, T.SHOP, T.CLINIC, T.PAVEMENT]);
 
-function drawLabels(ctx) {
+function drawLabels(ctx, a) {
   ctx.save();
   ctx.textAlign = "center";
   for (const l of LABELS) {
+    if (l.x < a.x0 - 6 || l.x > a.x1 + 6 || l.y < a.y0 - 2 || l.y > a.y1 + 2) continue;
     ctx.font = `900 ${l.text.length > 8 ? 16 : 20}px "Big Shoulders Stencil Display", Impact, sans-serif`;
     ctx.globalAlpha = 0.38;
     ctx.fillStyle = LIGHT_FLOORS.has(tiles[Math.floor(l.y)][Math.floor(l.x)]) ? C.ink : C.concrete;
@@ -759,11 +938,22 @@ function drawLabels(ctx) {
   ctx.restore();
 }
 
-// Streets: dashed center lines and curbs on every road, and the manhole you climb out of after breaking out of jail.
-function drawStreets(ctx) {
+// A stretch of bridge railing along one side of a road tile: a concrete parapet with posts.
+function bridgeRail(ctx, x, y) {
+  ctx.fillStyle = "rgba(0,0,0,.3)";
+  ctx.fillRect(x, y, 9, TILE);
+  ctx.fillStyle = vgrad(ctx, y, y + TILE, "#c3c7c1", "#9aa09a");
+  ctx.fillRect(x, y, 7, TILE);
+  ctx.fillStyle = "#6f7771";
+  ctx.fillRect(x, y + TILE - 4, 7, 4);
+}
+
+// Streets: dashed center lines and curbs on every road, railings where a road crosses water as a bridge, and the
+// manhole you climb out of after breaking out of jail.
+function drawStreets(ctx, a) {
   ctx.save();
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
+  for (let y = a.y0; y < a.y1; y++) {
+    for (let x = a.x0; x < a.x1; x++) {
       if (tiles[y][x] !== T.ROAD) continue;
       const px = x * TILE;
       const py = y * TILE;
@@ -780,6 +970,8 @@ function drawStreets(ctx) {
       if (!roadBelow) ctx.fillRect(px, py + TILE - 2, TILE, 2);
       if (!roadLeft) ctx.fillRect(px, py, 2, TILE);
       if (!roadRight) ctx.fillRect(px + TILE - 2, py, 2, TILE);
+      if (tiles[y][x - 1] === T.WATER) bridgeRail(ctx, px, py);
+      if (tiles[y][x + 1] === T.WATER) bridgeRail(ctx, px + TILE - 7, py);
     }
   }
   const mx = LOCKUP_EXIT.solitary.x * TILE + TILE / 2;
@@ -798,24 +990,69 @@ function drawStreets(ctx) {
   ctx.restore();
 }
 
-// Renders the static city once, at `scale` device pixels per CSS pixel.
-export async function renderWorld(scale) {
-  await document.fonts.load(`900 22px "Big Shoulders Stencil Display"`);
+// The city is drawn in square pieces of CHUNK x CHUNK tiles, each rendered when it first comes on screen.
+export const CHUNK = 16;
+
+// The stencil font for the street labels has to be loaded before any piece of the city is rendered.
+export function loadWorldFont() {
+  return document.fonts.load(`900 22px "Big Shoulders Stencil Display"`);
+}
+
+function intersects(p, a) {
+  return p.x < a.x1 && p.x + p.w > a.x0 && p.y < a.y1 && p.y + p.h > a.y0;
+}
+
+// Renders one piece of the static city (chunk column cx, row cy) at `scale` device pixels per CSS pixel.
+// Everything that reaches into it is drawn, clipped to its edges, so neighbouring pieces line up.
+export function renderChunk(cx, cy, scale) {
+  const x0 = cx * CHUNK;
+  const y0 = cy * CHUNK;
   const canvas = document.createElement("canvas");
-  canvas.width = W * TILE * scale;
-  canvas.height = H * TILE * scale;
+  canvas.width = CHUNK * TILE * scale;
+  canvas.height = CHUNK * TILE * scale;
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!isWall(x, y)) drawFloor(ctx, tiles[y][x], x, y);
+  ctx.translate(-x0 * TILE, -y0 * TILE);
+  ctx.beginPath();
+  ctx.rect(x0 * TILE, y0 * TILE, CHUNK * TILE, CHUNK * TILE);
+  ctx.clip();
+  // tiles one past the edge too, for curbs, shadows and wall faces that spill over
+  const a = { x0: Math.max(0, x0 - 1), y0: Math.max(0, y0 - 1), x1: Math.min(W, x0 + CHUNK + 1), y1: Math.min(H, y0 + CHUNK + 1) };
+  // props are drawn when they come within two tiles, for shadows and parts that stick out
+  const near = { x0: x0 - 2, y0: y0 - 2, x1: x0 + CHUNK + 2, y1: y0 + CHUNK + 2 };
+  const nearby = props.filter((p) => intersects(p, near));
+  for (let y = a.y0; y < a.y1; y++) for (let x = a.x0; x < a.x1; x++) if (!isWall(x, y)) drawFloor(ctx, tiles[y][x], x, y);
   drawCourt(ctx);
-  drawStreets(ctx);
-  drawLabels(ctx);
-  drawWallShadows(ctx);
-  for (const p of props) if (p.kind !== "graffiti") PROP[p.kind](ctx, p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE, p);
-  drawLights(ctx);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWall(x, y)) drawWall(ctx, x, y);
-  drawBars(ctx);
-  for (const p of props) if (p.kind === "graffiti") PROP.graffiti(ctx, p.x * TILE, p.y * TILE);
+  drawStreets(ctx, a);
+  drawLabels(ctx, a);
+  drawWallShadows(ctx, a);
+  for (const p of nearby) if (p.kind !== "graffiti") PROP[p.kind](ctx, p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE, p);
+  drawLights(ctx, a);
+  for (let y = a.y0; y < a.y1; y++) for (let x = a.x0; x < a.x1; x++) if (isWall(x, y)) drawWall(ctx, x, y);
+  drawBars(ctx, a);
+  for (const p of nearby) if (p.kind === "graffiti") PROP.graffiti(ctx, p.x * TILE, p.y * TILE);
+  return canvas;
+}
+
+// Minimap colors: one pixel per tile, with props painted over the floor.
+const MINIMAP_PROPS = { house: "#c96b4f", sea: FLOORS[T.WATER][0], lake: "#2a6773", pond: "#2a6773", tree: "#2f5a2a", crops: "#a8913f" };
+
+// The whole city at one pixel per tile, for the minimap.
+export function renderMinimap() {
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      ctx.fillStyle = tiles[y][x] === T.WALL ? C.wallTop : FLOORS[tiles[y][x]][0];
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  for (const p of props) {
+    ctx.fillStyle = MINIMAP_PROPS[p.kind] ?? "#5f5a52";
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  }
   return canvas;
 }
 

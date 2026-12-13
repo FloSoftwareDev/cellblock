@@ -27,7 +27,7 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 
 -- buying
 select pg_temp.expect_error($$select buy_item('shiv', 1)$$, 'need level 6');
-select pg_temp.expect_error($$select buy_item('sock-lock', 2)$$, 'only own one');
+select pg_temp.expect_error($$select buy_item('sock-lock', 2)$$, 'one piece at a time');
 do $$ begin
   perform buy_item('sock-lock', 1);
   perform buy_item('magazine-vest', 1);
@@ -35,19 +35,22 @@ do $$ begin
   perform buy_item('bandages', 2);
   assert (select cash from players where id = auth.uid()) = 10000 - 600 - 200 - 180 - 160, 'buying charges the right amount';
   assert (select qty from inventory where item_id = 'noodles') = 3, 'stackable items stack';
+  assert (select count(*) from gear where owner_id = auth.uid() and rarity = 0 and source = 'shop') = 2, 'gear goes into the gear bag as common';
+  assert (select strength from gear where item_id = 'sock-lock') = 7, 'shop gear has the item''s stats';
   raise notice 'PASS buying';
 end $$;
-select pg_temp.expect_error($$select buy_item('sock-lock', 1)$$, 'only own one');
 
 -- equipping and gear in fights
-select pg_temp.expect_error($$select equip_item('riot-vest')$$, 'don''t own');
 select pg_temp.expect_error($$select equip_item('noodles')$$, 'can''t be equipped');
+select pg_temp.expect_error($$select equip_item('sock-lock')$$, 'can''t be equipped');
 do $$ begin
-  perform equip_item('sock-lock');
-  perform equip_item('magazine-vest');
-  perform equip_item('sock-lock');
-  assert (select weapon_id from players where id = auth.uid()) is null, 'equipping again takes it off';
-  perform equip_item('sock-lock');
+  perform equip_gear((select id from gear where item_id = 'sock-lock'));
+  perform equip_gear((select id from gear where item_id = 'magazine-vest'));
+  perform equip_gear((select id from gear where item_id = 'sock-lock'));
+  assert (select slot from gear where item_id = 'sock-lock') is null, 'equipping again takes it off';
+  perform equip_gear((select id from gear where item_id = 'sock-lock'));
+  assert (select slot from gear where item_id = 'sock-lock') = 'weapon', 'a weapon goes in the weapon slot';
+  assert (select slot from gear where item_id = 'magazine-vest') = 'armor', 'armor goes in the armor slot';
 end $$;
 reset role;
 do $$
